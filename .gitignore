@@ -47,3 +47,6 @@ Thumbs.db
 # Replit
 .cache/
 .local/
+
+# YMS Cloud local runtime storage
+.yms-cloud-data/

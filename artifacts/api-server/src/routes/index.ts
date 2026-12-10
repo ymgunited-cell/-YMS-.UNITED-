@@ -1,10 +1,15 @@
 import { Router, type IRouter, type Request, type Response, type NextFunction } from "express";
 import healthRouter from "./health";
+import cloudRouter from "./cloud";
+import { requireAuthenticatedUser } from "../middlewares/auth";
 
 const router: IRouter = Router();
 
 // Health is always registered and does not depend on DB, Clerk secrets, or AI providers.
 router.use(healthRouter);
+
+// YMS Cloud Infrastructure gateway is isolated from OpenAI/DB-backed routes.
+router.use("/cloud", cloudRouter);
 
 /**
  * Lazily load OpenAI/DB-backed routes so process startup and /api/healthz
@@ -32,17 +37,18 @@ async function ensureOpenaiRouter(): Promise<void> {
 }
 
 async function openaiGate(req: Request, res: Response, next: NextFunction) {
-  await ensureOpenaiRouter();
-  if (openaiLoadError || !openaiRouter) {
-    res.status(503).json({
-      error:
-        "Application API is unavailable because required configuration failed to load (database and/or AI integration).",
-      code: "ROUTES_UNAVAILABLE",
-      detail: openaiLoadError ?? "unknown",
-    });
-    return;
-  }
-  return openaiRouter(req, res, next);
+  requireAuthenticatedUser(req, res, async () => {
+    await ensureOpenaiRouter();
+    if (openaiLoadError || !openaiRouter) {
+      res.status(503).json({
+        error:
+          "Application API is unavailable because required configuration failed to load (database and/or AI integration).",
+        code: "ROUTES_UNAVAILABLE",
+      });
+      return;
+    }
+    return openaiRouter(req, res, next);
+  });
 }
 
 router.use(openaiGate);

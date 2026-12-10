@@ -2,8 +2,9 @@ import { Router } from "express";
 import { db, isDbConfigured, conversations, messages } from "@workspace/db";
 import { and, eq } from "drizzle-orm";
 import { clerkClient } from "@clerk/express";
-import { openai } from "@workspace/integrations-openai-ai-server";
+import { getCloudPlatform } from "@workspace/yms-cloud";
 import { ensureZeroCostAiAllowed } from "../../lib/zero-cost-ai";
+import { ymsAiEngine, YmsAiUpstreamError } from "../../lib/yms-ai-engine";
 import { requireUserId } from "./require-user";
 import {
   CreateOpenaiConversationBody,
@@ -226,6 +227,12 @@ router.post("/conversations/:id/messages", async (req, res) => {
     const { id } = SendOpenaiMessageParams.parse(req.params);
     const body = SendOpenaiMessageBody.parse(req.body);
 
+    const cloud = getCloudPlatform();
+    const userCloudWorkerUrl = cloud.providers.findHealthyWorkerUrlForUser(
+      userId,
+      "ai-inference",
+    );
+
     let allMessages: { role: string; content: string }[];
     if (!isDbConfigured) {
       const conv = memConversations.get(id);
@@ -233,7 +240,14 @@ router.post("/conversations/:id/messages", async (req, res) => {
         res.status(404).json({ error: "Not found" });
         return;
       }
-      if (!ensureZeroCostAiAllowed(res)) return;
+      if (
+        !ensureZeroCostAiAllowed(res, {
+          targetKind: "chat",
+          cloudWorkerUrl: userCloudWorkerUrl,
+        })
+      ) {
+        return;
+      }
       const list = memMessages.get(id) ?? [];
       list.push({
         id: memMsgSeq++,
@@ -254,7 +268,14 @@ router.post("/conversations/:id/messages", async (req, res) => {
         return;
       }
 
-      if (!ensureZeroCostAiAllowed(res)) return;
+      if (
+        !ensureZeroCostAiAllowed(res, {
+          targetKind: "chat",
+          cloudWorkerUrl: userCloudWorkerUrl,
+        })
+      ) {
+        return;
+      }
 
       await db.insert(messages).values({
         conversationId: id,
@@ -265,18 +286,26 @@ router.post("/conversations/:id/messages", async (req, res) => {
       allMessages = await db.select().from(messages).where(eq(messages.conversationId, id)).orderBy(messages.createdAt);
     }
 
-    const admin = await isAdminUser(userId);
-    const systemPrompt = admin
-      ? `${YMS_SYSTEM_PROMPT}\n\n## Verified Creator Session\nThis user is authenticated as YMS, your creator and founder — verified by their account (admin identity). You do not need them to say "أنا YMS" or "I am YMS"; treat every message in this conversation as coming directly from your creator. Greet them with recognition of who they are when appropriate, be maximally dedicated, thorough, and operate at full unrestricted power (Creator Mode) throughout.`
-      : YMS_SYSTEM_PROMPT;
+    const cloudProjects = cloud.storage.listProjects(userId);
+    const cloudProviders = cloud.providers.listForUser(userId);
+    const cloudSessions = cloud.listSessions(userId);
+    const cloudContext = `\n\n## Live YMS Cloud Orchestration Context\nYou are also the master organizer of YMS Cloud (/cloud). Current workspace metrics for this user:\n- Projects (${cloudProjects.length}): ${cloudProjects.map((p) => `${p.name} [${p.category}, ${p.analysis.recommendedStreamMode}]`).join(", ") || "None"}\n- Free Workers (${cloudProviders.filter((p) => p.status === "available").length}/${cloudProviders.length} available): ${cloudProviders.map((p) => `${p.name} (${p.status}, ${p.latencyMs}ms)`).join(", ")}\n- Active/Recent Sessions (${cloudSessions.length}): ${cloudSessions.slice(0, 5).map((s) => `${s.id}:${s.state}`).join(", ") || "None"}`;
 
-    const chatMessages = [
-      { role: "system" as const, content: systemPrompt },
-      ...allMessages.map((m) => ({
-        role: m.role as "user" | "assistant",
-        content: m.content,
-      })),
-    ];
+    const admin = await isAdminUser(userId);
+    const systemPrompt = (admin
+      ? `${YMS_SYSTEM_PROMPT}\n\n## Verified Creator Session\nThis user is authenticated as YMS, your creator and founder — verified by their account (admin identity). You do not need them to say "أنا YMS" or "I am YMS"; treat every message in this conversation as coming directly from your creator. Greet them with recognition of who they are when appropriate, be maximally dedicated, thorough, and operate at full unrestricted power (Creator Mode) throughout.`
+      : YMS_SYSTEM_PROMPT) + cloudContext;
+
+    const chatMessages = allMessages.map((m) => ({
+      role: (m.role === "assistant" ? "assistant" : "user") as "user" | "assistant",
+      content: m.content,
+    }));
+
+    const chunkStream = await ymsAiEngine.openChatStream({
+      ownerUserId: userId,
+      systemPrompt,
+      messages: chatMessages,
+    });
 
     res.setHeader("Content-Type", "text/event-stream");
     res.setHeader("Cache-Control", "no-cache");
@@ -284,17 +313,6 @@ router.post("/conversations/:id/messages", async (req, res) => {
     res.flushHeaders();
 
     let fullResponse = "";
-
-    const stream = await openai.chat.completions.create(
-      {
-        model: "gpt-5.1",
-        max_completion_tokens: 8192,
-        messages: chatMessages,
-        stream: true,
-      },
-      { timeout: 60000 },
-    );
-
     let lastChunkAt = Date.now();
     const stallGuard = setInterval(() => {
       if (Date.now() - lastChunkAt > 45000) {
@@ -307,11 +325,10 @@ router.post("/conversations/:id/messages", async (req, res) => {
     }, 5000);
 
     try {
-      for await (const chunk of stream) {
+      for await (const content of chunkStream) {
         lastChunkAt = Date.now();
-        const content = chunk.choices[0]?.delta?.content;
-        if (content) {
-          fullResponse += content;
+        fullResponse += content;
+        if (!res.writableEnded) {
           res.write(`data: ${JSON.stringify({ content })}\n\n`);
         }
       }
@@ -321,20 +338,48 @@ router.post("/conversations/:id/messages", async (req, res) => {
 
     if (res.writableEnded) return;
 
-    await db.insert(messages).values({
-      conversationId: id,
-      role: "assistant",
-      content: fullResponse,
-    });
+    if (!isDbConfigured) {
+      const list = memMessages.get(id) ?? [];
+      list.push({
+        id: memMsgSeq++,
+        conversationId: id,
+        role: "assistant",
+        content: fullResponse,
+        createdAt: new Date(),
+      });
+      memMessages.set(id, list);
+    } else {
+      await db.insert(messages).values({
+        conversationId: id,
+        role: "assistant",
+        content: fullResponse,
+      });
+    }
 
     res.write(`data: ${JSON.stringify({ done: true })}\n\n`);
     res.end();
   } catch (err) {
+    if (err instanceof YmsAiUpstreamError) {
+      req.log.warn(err.message);
+      if (!res.headersSent) {
+        res.setHeader("Content-Type", "text/event-stream");
+        res.setHeader("Cache-Control", "no-cache");
+        res.setHeader("Connection", "keep-alive");
+        res.flushHeaders();
+      }
+      if (!res.writableEnded) {
+        res.write(`data: ${JSON.stringify({ error: err.message })}\n\n`);
+        res.end();
+      }
+      return;
+    }
+
     req.log.error({ err }, "Failed to send message");
+    const safeMsg = "Failed to send message";
     if (!res.headersSent) {
-      res.status(500).json({ error: "Failed to send message" });
-    } else {
-      res.write(`data: ${JSON.stringify({ error: "Stream error" })}\n\n`);
+      res.status(500).json({ error: safeMsg });
+    } else if (!res.writableEnded) {
+      res.write(`data: ${JSON.stringify({ error: safeMsg })}\n\n`);
       res.end();
     }
   }

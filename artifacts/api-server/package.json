@@ -15,6 +15,7 @@
     "@workspace/api-zod": "*",
     "@workspace/db": "*",
     "@workspace/integrations-openai-ai-server": "*",
+    "@workspace/yms-cloud": "*",
     "cookie-parser": "^1.4.7",
     "cors": "^2",
     "drizzle-orm": "^0.45.2",

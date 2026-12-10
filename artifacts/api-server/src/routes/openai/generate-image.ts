@@ -8,7 +8,9 @@ const router = Router();
 router.post("/generate-image", async (req, res) => {
   const userId = requireUserId(req, res);
   if (!userId) return;
-  if (!ensureZeroCostAiAllowed(res)) return;
+  if (!ensureZeroCostAiAllowed(res, { targetKind: "paid-openai", model: "gpt-image-1" })) {
+    return;
+  }
 
   try {
     const { prompt } = req.body as { prompt: string };

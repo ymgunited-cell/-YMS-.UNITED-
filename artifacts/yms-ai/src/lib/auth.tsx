@@ -2,6 +2,8 @@ import type { ReactNode } from "react";
 import { useUser, useClerk, Show } from "@clerk/react";
 
 export const hasClerkKey = Boolean(import.meta.env.VITE_CLERK_PUBLISHABLE_KEY);
+export const isDevGuestEnabled =
+  import.meta.env.DEV && import.meta.env.VITE_YMS_DEV_GUEST_AUTH === "true";
 
 export function useAuthUser() {
   if (!hasClerkKey) {
@@ -32,13 +34,16 @@ export function SignedInGate({
   children: ReactNode;
   fallback: ReactNode;
 }) {
-  if (!hasClerkKey) {
+  if (hasClerkKey) {
+    return (
+      <>
+        <Show when="signed-in">{children}</Show>
+        <Show when="signed-out">{fallback}</Show>
+      </>
+    );
+  }
+  if (isDevGuestEnabled) {
     return <>{children}</>;
   }
-  return (
-    <>
-      <Show when="signed-in">{children}</Show>
-      <Show when="signed-out">{fallback}</Show>
-    </>
-  );
+  return <>{fallback}</>;
 }

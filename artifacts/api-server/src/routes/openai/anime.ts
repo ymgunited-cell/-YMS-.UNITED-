@@ -9,7 +9,9 @@ const router = Router();
 router.post("/anime", async (req, res) => {
   const userId = requireUserId(req, res);
   if (!userId) return;
-  if (!ensureZeroCostAiAllowed(res)) return;
+  if (!ensureZeroCostAiAllowed(res, { targetKind: "paid-openai", model: "gpt-4o" })) {
+    return;
+  }
 
   try {
     const { imageBase64, mimeType } = req.body as {
@@ -47,7 +49,10 @@ router.post("/anime", async (req, res) => {
 
     const description = vision.choices[0]?.message?.content || "a person";
 
-    // Step 2: Generate anime version
+    // Step 2: Generate anime version (re-verify paid AI gate immediately before billable image call)
+    if (!ensureZeroCostAiAllowed(res, { targetKind: "paid-openai", model: "gpt-image-1" })) {
+      return;
+    }
     const animePrompt = `High-quality anime illustration in the style of Studio Ghibli / modern anime. ${description}. Anime art style with: clean outlines, vibrant saturated colors, expressive anime eyes, smooth cel-shading, beautiful detailed background. High resolution, masterpiece quality.`;
 
     const imageResponse = await openai.images.generate({

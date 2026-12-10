@@ -3,15 +3,18 @@ import { Switch, Route, useLocation, Router as WouterRouter, Redirect, Link } fr
 import { QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
 import { ClerkProvider, SignIn, SignUp, useClerk } from "@clerk/react";
 import { shadcn } from "@clerk/themes";
+import { MotionConfig } from "framer-motion";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { hasClerkKey, SignedInGate } from "@/lib/auth";
+import { hasClerkKey, isDevGuestEnabled, SignedInGate } from "@/lib/auth";
+import { LanguageProvider, useLanguage } from "@/lib/i18n";
+import { LanguageToggle } from "@/components/LanguageToggle";
 import NotFound from "@/pages/not-found";
 import Home from "@/pages/Home";
 import Chat from "@/pages/Chat";
+import Cloud from "@/pages/Cloud";
 
 const clerkPubKey = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY as string | undefined;
-
 const clerkProxyUrl = import.meta.env.VITE_CLERK_PROXY_URL;
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
 
@@ -32,85 +35,178 @@ const clerkAppearance = {
     socialButtonsVariant: "blockButton" as const,
   },
   variables: {
-    colorPrimary: "#00ffff",
-    colorForeground: "#e2e8f0",
-    colorMutedForeground: "#64748b",
-    colorDanger: "#ef4444",
-    colorBackground: "#0a0a16",
-    colorInput: "#141428",
-    colorInputForeground: "#e2e8f0",
-    colorNeutral: "#1e1e3a",
-    fontFamily: "'Space Grotesk', sans-serif",
+    colorPrimary: "#2563EB",
+    colorForeground: "#F8FAFC",
+    colorMutedForeground: "#94A3B8",
+    colorDanger: "#EF4444",
+    colorBackground: "#0D1528",
+    colorInput: "#070B16",
+    colorInputForeground: "#F8FAFC",
+    colorNeutral: "#1E293B",
+    fontFamily: "'DM Sans', 'IBM Plex Sans Arabic', sans-serif",
     borderRadius: "0.75rem",
   },
   elements: {
     rootBox: "w-full flex justify-center",
-    cardBox: "bg-[#0f0f1e] border border-[#1e1e3a] rounded-2xl w-[440px] max-w-full overflow-hidden shadow-[0_0_40px_rgba(0,255,255,0.08)]",
+    cardBox:
+      "bg-[#0D1528]/90 backdrop-blur-md border border-white/15 rounded-2xl w-[440px] max-w-full overflow-hidden shadow-none",
     card: "!shadow-none !border-0 !bg-transparent !rounded-none",
     footer: "!shadow-none !border-0 !bg-transparent !rounded-none",
-    headerTitle: "text-white font-bold",
-    headerSubtitle: "text-[#64748b]",
-    socialButtonsBlockButtonText: "text-[#e2e8f0] font-medium",
-    socialButtonsBlockButton: "border-[#1e1e3a] bg-[#141428] hover:bg-[#1a1a2e]",
-    formFieldLabel: "text-[#94a3b8]",
-    formFieldInput: "bg-[#141428] border-[#1e1e3a] text-[#e2e8f0]",
-    formButtonPrimary: "bg-[#00ffff] text-[#0a0a16] hover:bg-white font-bold",
-    footerActionLink: "text-[#00ffff] hover:text-white",
-    footerActionText: "text-[#64748b]",
-    dividerText: "text-[#64748b]",
-    dividerLine: "bg-[#1e1e3a]",
-    identityPreviewEditButton: "text-[#00ffff]",
-    formFieldSuccessText: "text-green-400",
-    alertText: "text-[#e2e8f0]",
-    alert: "bg-[#141428] border-[#1e1e3a]",
+    headerTitle: "text-white font-semibold",
+    headerSubtitle: "text-[#94A3B8]",
+    socialButtonsBlockButtonText: "text-[#F8FAFC] font-medium",
+    socialButtonsBlockButton:
+      "border-white/10 bg-[#070B16]/80 hover:bg-[#16223B]",
+    formFieldLabel: "text-[#CBD5E1]",
+    formFieldInput: "bg-[#070B16]/90 border-white/15 text-[#F8FAFC]",
+    formButtonPrimary:
+      "bg-[#2563EB] text-white hover:bg-[#1D4ED8] font-medium shadow-none",
+    footerActionLink: "text-[#38BDF8] hover:text-white",
+    footerActionText: "text-[#94A3B8]",
+    dividerText: "text-[#64748B]",
+    dividerLine: "bg-white/10",
+    identityPreviewEditButton: "text-[#38BDF8]",
+    formFieldSuccessText: "text-emerald-400",
+    alertText: "text-[#F8FAFC]",
+    alert: "bg-[#070B16] border-white/10",
     logoBox: "flex justify-center mb-2",
-    logoImage: "w-12 h-12 object-contain",
-    footerAction: "border-t border-[#1e1e3a]",
-    otpCodeFieldInput: "bg-[#141428] border-[#1e1e3a] text-[#e2e8f0]",
+    logoImage: "w-10 h-10 object-contain",
+    footerAction: "border-t border-white/10",
+    otpCodeFieldInput: "bg-[#070B16] border-white/15 text-[#F8FAFC]",
     formFieldRow: "gap-2",
     main: "gap-4",
   },
 };
 
-function SignInPage() {
-  if (!hasClerkKey) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-[#0a0a16] px-4">
-        <div className="bg-[#0f0f1e] border border-[#1e1e3a] rounded-2xl p-8 w-[440px] max-w-full text-center space-y-4">
-          <h1 className="text-white font-bold text-xl">Y M S AI</h1>
-          <p className="text-[#94a3b8] text-sm">Authentication is running in local preview mode (Clerk key not configured).</p>
-          <Link href="/chat" className="inline-block bg-[#00ffff] text-[#0a0a16] px-6 py-2.5 rounded-xl font-bold text-sm hover:bg-white transition-colors">
-            Open Chat
+function AuthShell({ children }: { children: React.ReactNode }) {
+  const { t } = useLanguage();
+  return (
+    <div
+      dir="ltr"
+      className="min-h-screen yms-aurora-bg text-[#F8FAFC] flex flex-col"
+    >
+      <header className="h-16 border-b border-white/[0.08] bg-[#070B16]/75 backdrop-blur-md px-6 flex items-center justify-between">
+        <Link
+          href="/"
+          className="flex items-center gap-2.5 text-sm font-semibold tracking-tight text-white hover:opacity-90 transition-opacity"
+        >
+          <img
+            src="/images/logo.png"
+            alt="YMS AI"
+            className="w-7 h-7 object-contain"
+          />
+          <span>YMS AI</span>
+        </Link>
+        <div className="flex items-center gap-3">
+          <LanguageToggle />
+          <Link
+            href="/"
+            className="text-xs text-[#CBD5E1] hover:text-white transition-colors px-3 py-1.5"
+          >
+            {t("Home", "الرئيسية")}
           </Link>
         </div>
-      </div>
+      </header>
+      <main className="flex-1 flex items-center justify-center px-4 py-10">
+        {children}
+      </main>
+    </div>
+  );
+}
+
+function SignInPage() {
+  const { t } = useLanguage();
+
+  if (!hasClerkKey) {
+    if (isDevGuestEnabled) {
+      return (
+        <AuthShell>
+          <div className="glass-panel rounded-2xl p-8 w-[440px] max-w-full space-y-5 text-left">
+            <div className="space-y-2">
+              <p className="text-xs font-mono uppercase tracking-wider text-[#64748B]">
+                {t("Local Workspace", "بيئة العمل المحلية")}
+              </p>
+              <h1 className="text-white font-semibold text-xl">
+                {t("Development Guest Mode", "وضع الضيف للتطوير")}
+              </h1>
+              <p className="text-[#94A3B8] text-sm leading-relaxed">
+                {t(
+                  "Local guest authentication is active for testing the workspace without external Clerk keys.",
+                  "تم تفعيل وضع الضيف المحلي لاختبار مساحة العمل دون مفاتيح مصادقة خارجية.",
+                )}
+              </p>
+            </div>
+            <div className="flex items-center gap-3 pt-1">
+              <Link
+                href="/chat"
+                className="flex-1 text-center bg-[#2563EB] hover:bg-[#1D4ED8] text-white px-4 py-2.5 rounded-lg font-medium text-sm transition-colors"
+              >
+                {t("Open Chat", "فتح المحادثة")}
+              </Link>
+              <Link
+                href="/cloud"
+                className="flex-1 text-center border border-white/10 bg-[#0B0F17] hover:bg-[#161F30] text-[#F1F5F9] px-4 py-2.5 rounded-lg font-medium text-sm transition-colors"
+              >
+                {t("Cloud Console", "لوحة السحابة")}
+              </Link>
+            </div>
+          </div>
+        </AuthShell>
+      );
+    }
+    return (
+      <AuthShell>
+        <div className="glass-panel rounded-2xl p-8 w-[440px] max-w-full space-y-5 text-left">
+          <div className="space-y-2">
+            <p className="text-xs font-mono uppercase tracking-wider text-amber-400">
+              {t("Access Restricted", "الوصول مقيّد")}
+            </p>
+            <h1 className="text-white font-semibold text-xl">
+              {t("Authentication Required", "المصادقة مطلوبة")}
+            </h1>
+            <p className="text-[#CBD5E1] text-sm leading-relaxed">
+              {t(
+                "Clerk authentication keys are not configured on this deployment. Protected workspace routes remain locked.",
+                "لم يتم إعداد مفاتيح مصادقة Clerk في هذا النشر، لذلك تظل المسارات المحمية مغلقة.",
+              )}
+            </p>
+          </div>
+          <Link
+            href="/"
+            className="inline-flex items-center justify-center w-full border border-white/10 bg-[#070B16]/80 hover:bg-[#16223B] text-[#F8FAFC] px-4 py-2.5 rounded-lg font-medium text-sm transition-colors"
+          >
+            {t("Back to Home", "العودة للرئيسية")}
+          </Link>
+        </div>
+      </AuthShell>
     );
   }
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#0a0a16] px-4">
+    <AuthShell>
       <SignIn
         routing="path"
         path={`${basePath}/sign-in`}
         signUpUrl={`${basePath}/sign-up`}
         appearance={clerkAppearance}
       />
-    </div>
+    </AuthShell>
   );
 }
 
 function SignUpPage() {
   if (!hasClerkKey) {
-    return <Redirect to="/chat" />;
+    return <Redirect to={isDevGuestEnabled ? "/chat" : "/sign-in"} />;
   }
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#0a0a16] px-4">
+    <AuthShell>
       <SignUp
         routing="path"
         path={`${basePath}/sign-up`}
         signInUrl={`${basePath}/sign-in`}
         appearance={clerkAppearance}
       />
-    </div>
+    </AuthShell>
   );
 }
 
@@ -145,6 +241,14 @@ function ChatRoute() {
   );
 }
 
+function CloudRoute() {
+  return (
+    <SignedInGate fallback={<Redirect to="/sign-in" />}>
+      <Cloud />
+    </SignedInGate>
+  );
+}
+
 const queryClient = new QueryClient();
 
 function AppRoutes({ withClerk }: { withClerk: boolean }) {
@@ -155,6 +259,7 @@ function AppRoutes({ withClerk }: { withClerk: boolean }) {
         <Switch>
           <Route path="/" component={HomeRedirect} />
           <Route path="/chat" component={ChatRoute} />
+          <Route path="/cloud" component={CloudRoute} />
           <Route path="/sign-in/*?" component={SignInPage} />
           <Route path="/sign-up/*?" component={SignUpPage} />
           <Route component={NotFound} />
@@ -167,6 +272,7 @@ function AppRoutes({ withClerk }: { withClerk: boolean }) {
 
 function ClerkProviderWithRoutes() {
   const [, setLocation] = useLocation();
+  const { t } = useLanguage();
 
   if (!hasClerkKey || !clerkPubKey) {
     return <AppRoutes withClerk={false} />;
@@ -180,8 +286,24 @@ function ClerkProviderWithRoutes() {
       signInUrl={`${basePath}/sign-in`}
       signUpUrl={`${basePath}/sign-up`}
       localization={{
-        signIn: { start: { title: "مرحباً بك في Y M S AI", subtitle: "سجّل دخولك للوصول إلى مساعدك الذكي" } },
-        signUp: { start: { title: "أنشئ حسابك", subtitle: "ابدأ رحلتك مع Y M S AI" } },
+        signIn: {
+          start: {
+            title: t("Sign in to YMS AI", "تسجيل الدخول إلى YMS AI"),
+            subtitle: t(
+              "Access your engineering chat and cloud workspace",
+              "ادخل إلى مساحة المحادثة والبيئة السحابية",
+            ),
+          },
+        },
+        signUp: {
+          start: {
+            title: t("Create your account", "إنشاء حساب جديد"),
+            subtitle: t(
+              "Get started with the YMS AI engineering workspace",
+              "ابدأ العمل عبر منصة YMS AI الهندسية",
+            ),
+          },
+        },
       }}
       routerPush={(to) => setLocation(stripBase(to))}
       routerReplace={(to) => setLocation(stripBase(to), { replace: true })}
@@ -193,8 +315,12 @@ function ClerkProviderWithRoutes() {
 
 export default function App() {
   return (
-    <WouterRouter base={basePath}>
-      <ClerkProviderWithRoutes />
-    </WouterRouter>
+    <MotionConfig reducedMotion="user">
+      <LanguageProvider>
+        <WouterRouter base={basePath}>
+          <ClerkProviderWithRoutes />
+        </WouterRouter>
+      </LanguageProvider>
+    </MotionConfig>
   );
 }

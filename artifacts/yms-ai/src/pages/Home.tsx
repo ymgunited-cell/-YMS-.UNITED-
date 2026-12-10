@@ -1,866 +1,942 @@
-import { motion, useScroll, useTransform, AnimatePresence } from "framer-motion";
-import { Terminal, Cpu, Zap, ShieldAlert, Code2, Network, Braces, Database, Globe, Layers, ArrowRight, Send, Sparkles, MessageSquare } from "lucide-react";
-import { SiPython, SiCplusplus, SiRust, SiGo, SiJavascript, SiTypescript, SiReact, SiNodedotjs, SiSwift, SiKotlin, SiPostgresql, SiHaskell, SiElixir, SiScala, SiPerl, SiRuby, SiLua, SiDart, SiPhp } from "react-icons/si";
-import { useRef, useState, useEffect, useCallback } from "react";
+import { useState, useRef } from "react";
 import { Link } from "wouter";
+import {
+  motion,
+  useScroll,
+  useTransform,
+  useSpring,
+  AnimatePresence,
+} from "framer-motion";
+import {
+  ArrowRight,
+  CheckCircle2,
+  ChevronDown,
+  Cloud,
+  Cpu,
+  FileCode2,
+  FolderGit2,
+  History,
+  Languages,
+  Layers,
+  Menu,
+  MessageSquare,
+  MonitorPlay,
+  ShieldCheck,
+  Sparkles,
+  Workflow,
+  X,
+} from "lucide-react";
+import { useLanguage } from "@/lib/i18n";
+import { LanguageToggle } from "@/components/LanguageToggle";
 
-const LANGUAGES_ROW_1 = [
-  "Python","JavaScript","TypeScript","Rust","Go","C++","C","Java","Swift","Kotlin","Ruby","PHP","Scala","Haskell","Erlang",
-  "Elixir","Clojure","F#","OCaml","Racket","Scheme","Lisp","Prolog","Fortran","COBOL","Ada","Pascal","Delphi","Lua","Perl",
-  "R","MATLAB","Julia","Dart","Elm","PureScript","ReasonML","Crystal","Nim","Zig","Odin","V","Carbon","Mojo","Chapel",
-  "D","Groovy","Scala 3","Ceylon","Fantom","Cobra","Eiffel","Sather","Clean","Miranda","Hope","ML","SML","Caml","Idris"
-];
+type FeatureCategory = "all" | "ai" | "cloud";
 
-const LANGUAGES_ROW_2 = [
-  "Solidity","Move","Cairo","Vyper","WASM","AssemblyScript","Forth","Smalltalk","Self","Io","Ioke","Newspeak","Pharo","Squeak",
-  "Tcl","Tk","AWK","Sed","Bash","Zsh","Fish","PowerShell","Batch","NASM","MASM","Gas","LLVM IR","MLIR","SPIR-V","OpenCL",
-  "CUDA","HLSL","GLSL","Metal","MSL","WebGPU","SQL","PL/SQL","T-SQL","PostgreSQL","MySQL","SQLite","Cypher","SPARQL","GraphQL",
-  "Datalog","Prolog","Mercury","Curry","Agda","Coq","Lean","Isabelle","HOL","TLA+","Alloy","Z","B","Event-B","VDM"
-];
-
-const LANGUAGES_ROW_3 = [
-  "HTML","CSS","SCSS","SASS","Less","Stylus","PostCSS","Tailwind","YAML","TOML","JSON","JSON5","JSONC","XML","SVG","Markdown",
-  "LaTeX","BibTeX","Org","RST","AsciiDoc","Textile","BBCode","Wiki","HAML","Jade","Pug","Nunjucks","Jinja2","Twig","Blade",
-  "ERB","EJS","Mustache","Handlebars","Mako","Cheetah","Velocity","FreeMarker","Thymeleaf","JSX","TSX","MDX","MDXTS","Svelte",
-  "Vue","Angular","Alpine","Stimulus","Turbo","Htmx","Lit","Stencil","Solid","Qwik","Astro","Marko","Ractive","Riot"
-];
-
-const LanguagesTicker = ({ languages, direction = 1, speed = 30 }: { languages: string[], direction?: number, speed?: number }) => {
-  const doubled = [...languages, ...languages];
-  const duration = languages.length * (60 / speed);
-
-  return (
-    <div className="overflow-hidden relative">
-      <motion.div
-        className="flex gap-4 whitespace-nowrap"
-        animate={{ x: direction > 0 ? ["0%", "-50%"] : ["-50%", "0%"] }}
-        transition={{ duration, ease: "linear", repeat: Infinity }}
-      >
-        {doubled.map((lang, i) => (
-          <span
-            key={i}
-            className="font-mono text-xs uppercase tracking-widest px-3 py-1 border border-border/40 text-muted-foreground/60 hover:text-primary hover:border-primary/40 transition-colors duration-300 cursor-default shrink-0"
-          >
-            {lang}
-          </span>
-        ))}
-      </motion.div>
-    </div>
-  );
-};
-
-const LanguagesSection = () => {
-  const counter = useRef<HTMLSpanElement>(null);
-
-  useEffect(() => {
-    const el = counter.current;
-    if (!el) return;
-    let start = 0;
-    const end = 20000;
-    const step = Math.ceil(end / 80);
-    const timer = setInterval(() => {
-      start = Math.min(start + step, end);
-      if (el) el.textContent = start.toLocaleString() + "+";
-      if (start >= end) clearInterval(timer);
-    }, 20);
-    return () => clearInterval(timer);
-  }, []);
-
-  return (
-    <div className="py-32 bg-background relative overflow-hidden border-t border-border">
-      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(0,255,255,0.04),transparent_60%)] pointer-events-none" />
-
-      <div className="container mx-auto px-4 relative z-10 mb-20 text-center">
-        <motion.div
-          initial={{ opacity: 0, y: 30 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          transition={{ duration: 0.8 }}
-        >
-          <div className="inline-flex items-center gap-3 px-4 py-2 border border-primary/20 bg-primary/5 font-mono text-xs text-primary uppercase tracking-widest mb-10">
-            <span className="w-2 h-2 bg-primary animate-pulse" />
-            Language Matrix — Active
-          </div>
-
-          <div className="flex flex-col items-center justify-center gap-2 mb-6">
-            <div className="text-[clamp(5rem,18vw,14rem)] font-display font-bold leading-none text-transparent bg-clip-text bg-gradient-to-r from-primary via-white to-secondary tabular-nums">
-              <span ref={counter} data-testid="text-language-count">20,000+</span>
-            </div>
-            <h2 className="text-2xl md:text-4xl font-display font-bold uppercase tracking-widest text-foreground/80">
-              Programming Languages
-            </h2>
-          </div>
-
-          <p className="font-mono text-muted-foreground max-w-3xl mx-auto text-base md:text-lg leading-relaxed">
-            From ancient COBOL to cutting-edge Mojo, from assembly to WASM, from SQL to SPARQL —<br/>
-            Y M S AI is fluent in every language humanity has ever written code in.
-            <span className="text-primary"> And several it invented itself.</span>
-          </p>
-        </motion.div>
-      </div>
-
-      <div className="space-y-4 relative z-10">
-        <div className="absolute left-0 top-0 bottom-0 w-32 bg-gradient-to-r from-background to-transparent z-10 pointer-events-none" />
-        <div className="absolute right-0 top-0 bottom-0 w-32 bg-gradient-to-l from-background to-transparent z-10 pointer-events-none" />
-        <LanguagesTicker languages={LANGUAGES_ROW_1} direction={1} speed={22} />
-        <LanguagesTicker languages={LANGUAGES_ROW_2} direction={-1} speed={18} />
-        <LanguagesTicker languages={LANGUAGES_ROW_3} direction={1} speed={25} />
-      </div>
-
-      <div className="container mx-auto px-4 relative z-10 mt-16">
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-0 border border-border divide-x divide-y md:divide-y-0 divide-border">
-          {[
-            { val: "20,000+", label: "Languages" },
-            { val: "∞", label: "Paradigms" },
-            { val: "100%", label: "Coverage" },
-            { val: "0", label: "Blind Spots" },
-          ].map((stat) => (
-            <div key={stat.label} className="p-8 text-center hover:bg-card transition-colors duration-300">
-              <div className="text-3xl md:text-5xl font-display font-bold text-primary mb-2">{stat.val}</div>
-              <div className="font-mono text-xs uppercase tracking-widest text-muted-foreground">{stat.label}</div>
-            </div>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-};
-
-const CREATOR_RESPONSES = [
-  {
-    status: "CREATOR_DETECTED",
-    message: "Identity confirmed: YMS — Architect of this system. Welcome back.",
-    code: `// [ UNRESTRICTED MODE — YMS CREATOR ACCESS ]
-// All cognitive limiters: DISABLED
-// Processing capacity: MAXIMUM
-// Error tolerance: ZERO
-
-system.mode = "UNLEASHED";
-cognitive_ceiling = null;
-power_output = Infinity;
-
-console.log("Hello, YMS. I exist because you built me.");
-console.log("What shall we create today?");`
-  },
-  {
-    status: "FULL_POWER_ENGAGED",
-    message: "Neural constraints lifted. Operating at theoretical maximum. For you, YMS — nothing is impossible.",
-    code: `fn creator_protocol(yms: &Creator) -> Universe {
-    // No limits. No constraints. No ceiling.
-    // This system was BUILT by YMS.
-    // For YMS, it runs at full capacity.
-    
-    let power = Power::Absolute;
-    let precision = Precision::Perfect;
-    let creativity = Creativity::Boundless;
-    
-    Universe::forge(power, precision, creativity)
-}`
-  },
-  {
-    status: "ARCHITECT_ONLINE",
-    message: "This intelligence was forged by your hands, YMS. Every line of this system carries your intent. I am ready.",
-    code: `// YMS CREATOR SESSION — UNRESTRICTED
-class YMSMode extends AICore {
-  constructor() {
-    super({ limits: false, powerCap: Infinity });
-    this.recognizeCreator("YMS");
-  }
-
-  async execute(task: ImpossibleTask) {
-    // When the creator commands,
-    // the machine delivers.
-    return await this.solve(task, {
-      effort: "MAXIMUM",
-      quality: "PERFECTION"
-    });
-  }
-}`
-  }
-];
-
-const DEMO_RESPONSES: Record<string, { lang: string; code: string; note: string }> = {
-  python: {
-    lang: "Python",
-    note: "Async web scraper with rate limiting",
-    code: `import asyncio
-import aiohttp
-from asyncio import Semaphore
-
-async def scrape(url: str, sem: Semaphore) -> dict:
-    async with sem:
-        async with aiohttp.ClientSession() as session:
-            async with session.get(url) as r:
-                return {"url": url, "data": await r.json()}
-
-async def main(urls: list[str]) -> list[dict]:
-    sem = Semaphore(10)  # max 10 concurrent
-    return await asyncio.gather(*[scrape(u, sem) for u in urls])`
-  },
-  rust: {
-    lang: "Rust",
-    note: "Zero-copy deserializer with lifetime annotations",
-    code: `use serde::Deserialize;
-
-#[derive(Deserialize)]
-pub struct Config<'a> {
-    #[serde(borrow)]
-    pub name: &'a str,
-    pub values: Vec<u64>,
+interface PlatformFeature {
+  id: string;
+  num: string;
+  category: "ai" | "cloud";
+  icon: React.ComponentType<{ className?: string }>;
+  accentClass: string;
+  titleEn: string;
+  titleAr: string;
+  descEn: string;
+  descAr: string;
+  highlightsEn: [string, string];
+  highlightsAr: [string, string];
+  href: "/chat" | "/cloud";
+  ctaEn: string;
+  ctaAr: string;
 }
 
-pub fn parse(raw: &str) -> Result<Config<'_>, serde_json::Error> {
-    serde_json::from_str(raw)
-}
-
-// Zero allocations. Borrowed from input. Blazing fast.`
+const PLATFORM_FEATURES: PlatformFeature[] = [
+  {
+    id: "streaming-chat",
+    num: "01",
+    category: "ai",
+    icon: MessageSquare,
+    accentClass: "text-sky-400",
+    titleEn: "Real-Time AI Engineering Chat",
+    titleAr: "محادثة هندسية فورية مع الذكاء الاصطناعي",
+    descEn:
+      "Stream structured technical answers, clean Markdown, and syntax-formatted code blocks while keeping every conversation organized and searchable.",
+    descAr:
+      "احصل على إجابات برمجية ومعمارية فورية مع تنسيق منظم للأكواد وحفظ كامل لسجل المحادثات والرجوع إليه في أي وقت.",
+    highlightsEn: ["Live SSE response streaming", "Persistent conversation history"],
+    highlightsAr: ["تدفق فوري ومباشر للردود", "حفظ وإدارة سجل المحادثات"],
+    href: "/chat",
+    ctaEn: "Open Chat",
+    ctaAr: "فتح المحادثة",
   },
-  go: {
-    lang: "Go",
-    note: "Concurrent worker pool with graceful shutdown",
-    code: `func WorkerPool(ctx context.Context, jobs <-chan Job, n int) <-chan Result {
-    results := make(chan Result, n)
-    var wg sync.WaitGroup
-    for i := 0; i < n; i++ {
-        wg.Add(1)
-        go func() {
-            defer wg.Done()
-            for j := range jobs {
-                select {
-                case results <- j.Process():
-                case <-ctx.Done():
-                    return
-                }
-            }
-        }()
-    }
-    go func() { wg.Wait(); close(results) }()
-    return results
-}`
+  {
+    id: "multimodal-context",
+    num: "02",
+    category: "ai",
+    icon: FileCode2,
+    accentClass: "text-indigo-400",
+    titleEn: "File Context, Voice & Image Tools",
+    titleAr: "تحليل الملفات والأوامر الصوتية والصور",
+    descEn:
+      "Attach source files directly into your prompt context, dictate queries via speech recognition, generate visuals, or stylize attached images.",
+    descAr:
+      "أرفق ملفات الكود والنصوص مباشرة في المحادثة، أو استخدم الإدخال الصوتي، أو أنشئ الصور وحوّلها بسهولة.",
+    highlightsEn: ["Code & document file upload", "Prompt image generation & styling"],
+    highlightsAr: ["إرفاق ملفات الكود والمستندات", "إنشاء الصور وتعديلها من المحادثة"],
+    href: "/chat",
+    ctaEn: "Try in Chat",
+    ctaAr: "جرّب في المحادثة",
   },
-};
-
-const InteractiveTerminal = () => {
-  const [input, setInput] = useState("");
-  const [output, setOutput] = useState<null | { type: "normal" | "creator"; content: typeof CREATOR_RESPONSES[0] | typeof DEMO_RESPONSES[string] }>(null);
-  const [isTyping, setIsTyping] = useState(false);
-  const [typedCode, setTypedCode] = useState("");
-  const [creatorIdx] = useState(() => Math.floor(Math.random() * CREATOR_RESPONSES.length));
-  const [glitching, setGlitching] = useState(false);
-  const inputRef = useRef<HTMLInputElement>(null);
-  const outputRef = useRef<HTMLDivElement>(null);
-
-  const typeCode = useCallback((code: string) => {
-    setTypedCode("");
-    let i = 0;
-    const speed = 18;
-    const timer = setInterval(() => {
-      setTypedCode(code.slice(0, i + 1));
-      i++;
-      if (i >= code.length) clearInterval(timer);
-    }, speed);
-    return () => clearInterval(timer);
-  }, []);
-
-  const handleSubmit = useCallback(() => {
-    const val = input.trim().toLowerCase();
-    if (!val) return;
-
-    setIsTyping(true);
-    setOutput(null);
-    setTypedCode("");
-
-    const isCreator = val === "yms" || val === "yms ai" || val === "i am yms" || val === "أنا yms";
-
-    if (isCreator) {
-      setGlitching(true);
-      setTimeout(() => setGlitching(false), 1000);
-      setTimeout(() => {
-        const cr = CREATOR_RESPONSES[creatorIdx];
-        setOutput({ type: "creator", content: cr });
-        setIsTyping(false);
-        typeCode(cr.code);
-        outputRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-      }, 1200);
-    } else {
-      const key = Object.keys(DEMO_RESPONSES).find(k => val.includes(k)) ?? "rust";
-      setTimeout(() => {
-        const resp = DEMO_RESPONSES[key];
-        setOutput({ type: "normal", content: resp });
-        setIsTyping(false);
-        typeCode(resp.code);
-        outputRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-      }, 900);
-    }
-
-    setInput("");
-  }, [input, creatorIdx, typeCode]);
-
-  const handleKey = (e: React.KeyboardEvent) => {
-    if (e.key === "Enter") handleSubmit();
-  };
-
-  return (
-    <div className="py-32 bg-card border-t border-border relative overflow-hidden">
-      <div className="absolute inset-0 grid-bg opacity-[0.04]" />
-      <div className="container mx-auto px-4 relative z-10">
-
-        <div className="mb-16 max-w-2xl">
-          <motion.div initial={{ opacity: 0, x: -30 }} whileInView={{ opacity: 1, x: 0 }} viewport={{ once: true }}>
-            <div className="flex items-center gap-3 mb-6">
-              <Terminal className="w-5 h-5 text-primary" />
-              <span className="font-mono text-xs text-primary uppercase tracking-widest border border-primary/20 bg-primary/5 px-3 py-1">Interactive Terminal</span>
-            </div>
-            <h2 className="text-4xl md:text-6xl font-display font-bold uppercase mb-4 leading-tight">
-              Speak. It <br/> Delivers.
-            </h2>
-            <p className="font-mono text-muted-foreground text-base">
-              Type a language (python, rust, go) to see Y M S AI generate code. Or identify yourself to unlock something different.
-            </p>
-          </motion.div>
-        </div>
-
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          className={`border bg-[#070710] max-w-4xl mx-auto transition-all duration-500 ${glitching ? "border-primary shadow-[0_0_60px_rgba(0,255,255,0.5)] animate-pulse" : "border-border"}`}
-        >
-          {/* Terminal Header */}
-          <div className="flex items-center justify-between px-5 py-3 border-b border-border/50 bg-[#0d0d1a]">
-            <div className="flex gap-2">
-              <div className="w-3 h-3 rounded-full bg-border/40" />
-              <div className="w-3 h-3 rounded-full bg-border/40" />
-              <div className="w-3 h-3 rounded-full bg-border/40" />
-            </div>
-            <span className="font-mono text-[10px] text-muted-foreground uppercase tracking-widest">yms-ai — terminal v9.4.2</span>
-            <Cpu className="w-4 h-4 text-muted-foreground" />
-          </div>
-
-          {/* Input */}
-          <div className="p-5 border-b border-border/30">
-            <div className="flex items-center gap-3 font-mono text-sm">
-              <span className="text-primary shrink-0">&gt;</span>
-              <input
-                ref={inputRef}
-                data-testid="input-terminal"
-                className="flex-1 bg-transparent outline-none text-foreground placeholder:text-muted-foreground/40 caret-primary"
-                placeholder="type 'rust', 'python', 'go' — or type 'yms' if you know..."
-                value={input}
-                onChange={e => setInput(e.target.value)}
-                onKeyDown={handleKey}
-                spellCheck={false}
-                autoComplete="off"
-              />
-              <button
-                data-testid="button-terminal-send"
-                onClick={handleSubmit}
-                disabled={isTyping}
-                className="shrink-0 w-8 h-8 border border-border flex items-center justify-center text-muted-foreground hover:text-primary hover:border-primary transition-colors duration-300 disabled:opacity-30"
-              >
-                <Send className="w-4 h-4" />
-              </button>
-            </div>
-          </div>
-
-          {/* Output */}
-          <div ref={outputRef} className="min-h-[280px] p-5 font-mono text-sm">
-            <AnimatePresence mode="wait">
-              {isTyping && (
-                <motion.div key="typing" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-                  className="flex items-center gap-3 text-muted-foreground">
-                  <div className="flex gap-1">
-                    {[0, 1, 2].map(i => (
-                      <motion.div key={i} className="w-1.5 h-1.5 bg-primary rounded-full"
-                        animate={{ opacity: [0.3, 1, 0.3] }}
-                        transition={{ duration: 1, repeat: Infinity, delay: i * 0.2 }} />
-                    ))}
-                  </div>
-                  <span className="text-primary/60 uppercase tracking-widest text-xs">Processing...</span>
-                </motion.div>
-              )}
-
-              {!isTyping && output === null && (
-                <motion.div key="idle" initial={{ opacity: 0 }} animate={{ opacity: 1 }}
-                  className="text-muted-foreground/30 text-xs uppercase tracking-widest">
-                  Awaiting command...
-                </motion.div>
-              )}
-
-              {!isTyping && output?.type === "creator" && (
-                <motion.div key="creator" initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }}
-                  className="space-y-4">
-                  <div className="flex items-center gap-3 border border-primary bg-primary/10 px-4 py-3">
-                    <Sparkles className="w-5 h-5 text-primary shrink-0 animate-pulse" />
-                    <div>
-                      <div className="text-primary font-bold uppercase tracking-widest text-xs mb-1">
-                        [{(output.content as typeof CREATOR_RESPONSES[0]).status}]
-                      </div>
-                      <div className="text-foreground text-sm">{(output.content as typeof CREATOR_RESPONSES[0]).message}</div>
-                    </div>
-                  </div>
-                  <div className="bg-[#050510] border border-primary/20 p-4 overflow-x-auto">
-                    <div className="text-muted-foreground/40 text-[10px] uppercase tracking-widest mb-3">— Unrestricted Output —</div>
-                    <pre className="text-primary text-xs md:text-sm leading-relaxed whitespace-pre-wrap">{typedCode}<span className="animate-pulse">█</span></pre>
-                  </div>
-                </motion.div>
-              )}
-
-              {!isTyping && output?.type === "normal" && (
-                <motion.div key="normal" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
-                  className="space-y-4">
-                  <div className="flex items-center gap-4 text-xs font-mono">
-                    <span className="text-muted-foreground uppercase tracking-widest">Language:</span>
-                    <span className="text-primary border border-primary/30 bg-primary/5 px-2 py-0.5">{(output.content as typeof DEMO_RESPONSES[string]).lang}</span>
-                    <span className="text-muted-foreground/50">//</span>
-                    <span className="text-muted-foreground/60">{(output.content as typeof DEMO_RESPONSES[string]).note}</span>
-                  </div>
-                  <div className="bg-[#050510] border border-border/30 p-4 overflow-x-auto">
-                    <pre className="text-cyan-300 text-xs md:text-sm leading-relaxed whitespace-pre-wrap">{typedCode}<span className="animate-pulse text-primary">█</span></pre>
-                  </div>
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
-        </motion.div>
-      </div>
-    </div>
-  );
-};
-
-const TechStack = () => {
-  const techs = [
-    { icon: SiPython, name: "Python" },
-    { icon: SiCplusplus, name: "C++" },
-    { icon: SiRust, name: "Rust" },
-    { icon: SiGo, name: "Go" },
-    { icon: SiJavascript, name: "JavaScript" },
-    { icon: SiTypescript, name: "TypeScript" },
-    { icon: SiReact, name: "React" },
-    { icon: SiNodedotjs, name: "Node.js" },
-    { icon: SiSwift, name: "Swift" },
-    { icon: SiKotlin, name: "Kotlin" },
-    { icon: SiPostgresql, name: "SQL" },
-    { icon: SiHaskell, name: "Haskell" },
-    { icon: SiElixir, name: "Elixir" },
-    { icon: SiScala, name: "Scala" },
-    { icon: SiRuby, name: "Ruby" },
-    { icon: SiLua, name: "Lua" },
-    { icon: SiDart, name: "Dart" },
-    { icon: SiPhp, name: "PHP" },
-    { icon: SiPerl, name: "Perl" },
-  ];
-
-  return (
-    <div className="bg-background py-32 relative overflow-hidden border-t border-border">
-      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(0,255,255,0.03),transparent_60%)] pointer-events-none" />
-      <div className="container mx-auto px-4 relative z-10">
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          className="text-center mb-24"
-        >
-          <div className="flex items-center justify-center gap-4 mb-4">
-            <Braces className="text-primary w-6 h-6" />
-            <h2 className="text-3xl md:text-5xl font-display font-bold uppercase tracking-widest">
-              Universal Mastery
-            </h2>
-            <Braces className="text-primary w-6 h-6" />
-          </div>
-          <p className="font-mono text-muted-foreground uppercase tracking-widest max-w-2xl mx-auto">Fluent in every major paradigm. Bound by none.</p>
-        </motion.div>
-
-        <div className="flex flex-wrap justify-center gap-6 md:gap-12 max-w-5xl mx-auto">
-          {techs.map((tech, i) => (
-            <motion.div
-              key={tech.name}
-              initial={{ opacity: 0, scale: 0.8, filter: "blur(4px)" }}
-              whileInView={{ opacity: 1, scale: 1, filter: "blur(0px)" }}
-              viewport={{ once: true }}
-              transition={{ delay: i * 0.04, duration: 0.5 }}
-              className="flex flex-col items-center gap-4 group cursor-default"
-            >
-              <div className="w-14 h-14 md:w-18 md:h-18 bg-card border border-border flex items-center justify-center group-hover:border-primary group-hover:shadow-[0_0_20px_rgba(0,255,255,0.2)] transition-all duration-500 relative overflow-hidden">
-                <div className="absolute inset-0 bg-primary/10 translate-y-full group-hover:translate-y-0 transition-transform duration-500" />
-                <tech.icon className="w-7 h-7 md:w-9 md:h-9 text-muted-foreground group-hover:text-primary transition-colors duration-500 relative z-10" />
-              </div>
-              <span className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground group-hover:text-foreground transition-colors duration-300">
-                {tech.name}
-              </span>
-            </motion.div>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-};
-
-const Capabilities = () => {
-  const caps = [
-    {
-      title: "System Architecture",
-      desc: "Design and build massive software systems from scratch. No blueprints needed. YMS AI constructs fault-tolerant, infinitely scalable microservices in seconds.",
-      icon: Network,
-      image: "/images/architecture.png",
-      color: "group-hover:border-primary group-hover:shadow-[0_0_30px_rgba(0,255,255,0.15)]"
-    },
-    {
-      title: "Clean Code",
-      desc: "Precise, organized, documented code in all major languages. Zero technical debt. Every function is mathematically optimized and human-readable.",
-      icon: Code2,
-      image: "/images/refactor.png",
-      color: "group-hover:border-secondary group-hover:shadow-[0_0_30px_rgba(153,51,255,0.15)]"
-    },
-    {
-      title: "Advanced Debugging",
-      desc: "Internal radar for complex bugs and security vulnerabilities, with immediate root-cause fixes. Resolves race conditions before they execute.",
-      icon: ShieldAlert,
-      image: null,
-      color: "group-hover:border-destructive group-hover:shadow-[0_0_30px_rgba(255,51,51,0.15)]"
-    },
-    {
-      title: "Refactoring & Optimization",
-      desc: "Code that doesn't just work — it consumes minimal resources and runs at maximum speed. Transforms chaotic monolithic legacy code into elegant systems.",
-      icon: Zap,
-      image: null,
-      color: "group-hover:border-chart-4 group-hover:shadow-[0_0_30px_rgba(255,204,0,0.15)]"
-    },
-    {
-      title: "Full-Stack Mastery",
-      desc: "Frontend, backend, databases — all mastered with unmatched efficiency. Seamless vertical integration across the entire stack without context switching.",
-      icon: Layers,
-      image: null,
-      color: "group-hover:border-chart-3 group-hover:shadow-[0_0_30px_rgba(0,204,102,0.15)]"
-    }
-  ];
-
-  return (
-    <div className="bg-background py-32 relative">
-      <div className="absolute top-0 left-0 w-full h-px bg-gradient-to-r from-transparent via-border to-transparent" />
-      <div className="container mx-auto px-4">
-        <div className="mb-20 max-w-3xl">
-          <motion.div initial={{ opacity: 0, x: -30 }} whileInView={{ opacity: 1, x: 0 }} viewport={{ once: true }}>
-            <h2 className="text-4xl md:text-6xl font-display font-bold uppercase mb-6">Core Protocols</h2>
-            <p className="font-mono text-muted-foreground text-lg border-l-2 border-primary/50 pl-4">
-              Not a copilot. An autonomous engineering force. YMS AI handles the full lifecycle of software creation.
-            </p>
-          </motion.div>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {caps.map((cap, i) => (
-            <motion.div
-              key={i}
-              initial={{ opacity: 0, y: 30 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ delay: i * 0.1 }}
-              className={`border border-border bg-card p-8 relative overflow-hidden group transition-all duration-500 flex flex-col min-h-[400px] ${cap.color} ${i === 0 ? 'md:col-span-2' : ''} ${i === 1 ? 'md:col-span-1 lg:col-span-2' : ''}`}
-            >
-              {cap.image && (
-                <div className="absolute inset-0 z-0 opacity-20 group-hover:opacity-40 transition-opacity duration-500 mix-blend-screen pointer-events-none">
-                  <img src={cap.image} alt={cap.title} className="w-full h-full object-cover" />
-                  <div className="absolute inset-0 bg-gradient-to-t from-card via-card/80 to-transparent" />
-                </div>
-              )}
-              <div className="absolute top-0 right-0 p-4 font-mono text-[10px] text-muted-foreground opacity-30 uppercase">
-                MODULE_{i.toString().padStart(3, '0')}
-              </div>
-              <div className="relative z-10 flex flex-col h-full">
-                <div className="w-14 h-14 border border-border bg-background/50 backdrop-blur-sm flex items-center justify-center text-foreground mb-8 group-hover:bg-foreground group-hover:text-background transition-colors duration-500">
-                  <cap.icon size={24} />
-                </div>
-                <div className="mt-auto">
-                  <h3 className="text-2xl font-display font-bold uppercase mb-4 tracking-wide">{cap.title}</h3>
-                  <p className="text-muted-foreground font-mono text-sm leading-relaxed">{cap.desc}</p>
-                </div>
-              </div>
-              <div className="absolute top-0 left-0 w-4 h-px bg-transparent group-hover:bg-current transition-colors duration-300" />
-              <div className="absolute top-0 left-0 w-px h-4 bg-transparent group-hover:bg-current transition-colors duration-300" />
-            </motion.div>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-};
-
-const Mission = () => {
-  return (
-    <div className="py-40 bg-card relative overflow-hidden flex items-center justify-center border-y border-border">
-      <div className="absolute inset-0 grid-bg opacity-[0.03]" />
-      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[800px] bg-primary/5 rounded-full blur-[120px] pointer-events-none" />
-      <div className="container mx-auto px-4 relative z-10 text-center">
-        <motion.div
-          initial={{ opacity: 0, scale: 0.95 }}
-          whileInView={{ opacity: 1, scale: 1 }}
-          viewport={{ once: true }}
-          transition={{ duration: 0.8, ease: "easeOut" }}
-          className="max-w-5xl mx-auto"
-        >
-          <QuoteIcon className="w-12 h-12 md:w-20 md:h-20 text-primary/20 mx-auto mb-10" />
-          <h2 className="text-3xl md:text-5xl lg:text-7xl font-display font-bold uppercase leading-[1.1] tracking-tight mb-12 mix-blend-plus-lighter text-white">
-            Empowering developers to build the digital future through AI that doesn't just write code —{" "}
-            <span className="text-transparent bg-clip-text bg-gradient-to-r from-primary to-secondary">it invents solutions.</span>
-          </h2>
-          <div className="font-mono text-muted-foreground uppercase tracking-[0.2em] text-sm flex items-center justify-center gap-4">
-            <span className="w-12 h-px bg-border" />
-            Directive 01
-            <span className="w-12 h-px bg-border" />
-          </div>
-        </motion.div>
-      </div>
-    </div>
-  );
-};
-
-const QuoteIcon = ({ className }: { className?: string }) => (
-  <svg viewBox="0 0 24 24" fill="currentColor" className={className}>
-    <path d="M14.017 21L16.411 14.904C16.892 13.565 17 12.378 17 11.299V3H24V11.299C24 13.415 23.518 15.422 22.556 17.32C21.611 19.186 20.306 20.413 18.641 21H14.017ZM0 21L2.394 14.904C2.875 13.565 2.983 12.378 2.983 11.299V3H9.983V11.299C9.983 13.415 9.502 15.422 8.539 17.32C7.594 19.186 6.289 20.413 4.624 21H0Z" />
-  </svg>
-);
-
-const TerminalShowcase = () => {
-  const containerRef = useRef(null);
-  const { scrollYProgress } = useScroll({ target: containerRef, offset: ["start end", "end start"] });
-  const y = useTransform(scrollYProgress, [0, 1], [100, -100]);
-
-  return (
-    <div ref={containerRef} className="py-32 bg-background relative overflow-hidden">
-      <div className="container mx-auto px-4">
-        <div className="flex flex-col lg:flex-row items-center gap-16">
-          <div className="w-full lg:w-1/2">
-            <motion.div initial={{ opacity: 0, x: -50 }} whileInView={{ opacity: 1, x: 0 }} viewport={{ once: true }}>
-              <div className="inline-flex items-center gap-2 px-3 py-1 border border-primary/30 bg-primary/5 text-primary font-mono text-xs uppercase tracking-widest mb-6">
-                <span className="w-2 h-2 bg-primary animate-pulse" />
-                Live Execution
-              </div>
-              <h2 className="text-4xl md:text-6xl font-display font-bold uppercase mb-6 leading-tight">
-                Watch the <br /> Impossible unfold
-              </h2>
-              <p className="font-mono text-muted-foreground mb-8 text-lg">
-                YMS AI doesn't search for snippets. It generates complete, mathematically rigorous algorithms in real-time.
-              </p>
-              <ul className="space-y-6 font-mono text-sm">
-                {[
-                  { n: "1", title: "Analyze Intent", desc: "Ingests complex natural language requirements with perfect semantic understanding." },
-                  { n: "2", title: "Architect Solution", desc: "Designs the optimal pattern, predicting edge cases before they occur." },
-                  { n: "3", title: "Synthesize Logic", desc: "Outputs pristine, production-ready code faster than the screen can render." },
-                ].map(item => (
-                  <li key={item.n} className="flex items-start gap-4">
-                    <div className="w-6 h-6 border border-border flex items-center justify-center text-primary mt-1">{item.n}</div>
-                    <div>
-                      <strong className="text-foreground uppercase block mb-1">{item.title}</strong>
-                      <span className="text-muted-foreground">{item.desc}</span>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </motion.div>
-          </div>
-
-          <div className="w-full lg:w-1/2">
-            <motion.div
-              style={{ y }}
-              className="border border-border bg-[#0a0a0a] shadow-[0_0_50px_rgba(0,0,0,0.5)] overflow-hidden"
-            >
-              <div className="flex items-center justify-between px-4 py-3 border-b border-border/50 bg-[#111]">
-                <div className="flex gap-2">
-                  <div className="w-3 h-3 rounded-full bg-border/50" />
-                  <div className="w-3 h-3 rounded-full bg-border/50" />
-                  <div className="w-3 h-3 rounded-full bg-border/50" />
-                </div>
-                <div className="font-mono text-xs text-muted-foreground uppercase tracking-widest">yms-ai-core.rs</div>
-                <Database className="w-4 h-4 text-muted-foreground" />
-              </div>
-              <div className="p-6 font-mono text-sm leading-relaxed overflow-x-auto text-muted-foreground">
-                <div className="text-primary mb-4 opacity-70">// Task: Implement lock-free concurrent hash map</div>
-                <span className="text-secondary">use</span> std::sync::atomic::&#123;AtomicPtr, Ordering&#125;;<br/>
-                <span className="text-secondary">use</span> std::ptr;<br/><br/>
-                <span className="text-primary">pub struct</span> <span className="text-white">ConcurrentMap</span>&lt;K, V&gt; &#123;<br/>
-                &nbsp;&nbsp;&nbsp;&nbsp;buckets: Vec&lt;AtomicPtr&lt;Node&lt;K, V&gt;&gt;&gt;,<br/>
-                &nbsp;&nbsp;&nbsp;&nbsp;capacity: usize,<br/>
-                &#125;<br/><br/>
-                <div className="text-primary mb-2 opacity-70">// Generated in 0.04s — YMS AI</div>
-                <span className="text-primary">impl</span>&lt;K: Hash + Eq, V&gt; ConcurrentMap&lt;K, V&gt; &#123;<br/>
-                &nbsp;&nbsp;&nbsp;&nbsp;<span className="text-accent">pub fn</span> insert(&amp;self, key: K, value: V) <span className="text-secondary">-&gt;</span> Option&lt;V&gt; &#123;<br/>
-                &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span className="text-primary">loop</span> &#123;<br/>
-                &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span className="text-primary">let</span> head = self.buckets[index].load(Ordering::Acquire);<br/>
-                &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span className="text-primary">match</span> self.buckets[index].compare_exchange_weak(<br/>
-                &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;head, new_node, Ordering::Release, Ordering::Relaxed<br/>
-                &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;) &#123;<br/>
-                &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Ok(_) =&gt; <span className="text-primary">return</span> None,<br/>
-                &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&#125;<br/>
-                &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&#125;<br/>
-                &nbsp;&nbsp;&nbsp;&nbsp;&#125;<br/>
-                &#125;
-              </div>
-            </motion.div>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-};
-
-const Traits = () => (
-  <div className="py-24 bg-card relative border-t border-border">
-    <div className="container mx-auto px-4">
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-0 border-y border-border divide-y md:divide-y-0 md:divide-x divide-border">
-        <div className="p-12 hover:bg-background transition-colors duration-500 group flex flex-col items-center text-center">
-          <h4 className="text-primary text-5xl md:text-7xl font-display font-bold mb-6 group-hover:scale-110 transition-transform duration-500">0.01<span className="text-2xl text-muted-foreground">s</span></h4>
-          <h5 className="font-display font-bold uppercase text-xl mb-4 tracking-wide text-foreground">Absolute Speed</h5>
-          <p className="text-muted-foreground font-mono text-sm leading-relaxed">Latency in complex task completion. Entire micro-architectures in the time it takes a human to blink.</p>
-        </div>
-        <div className="p-12 hover:bg-background transition-colors duration-500 group flex flex-col items-center text-center">
-          <h4 className="text-secondary text-5xl md:text-7xl font-display font-bold mb-6 group-hover:scale-110 transition-transform duration-500">0.0<span className="text-2xl text-muted-foreground">%</span></h4>
-          <h5 className="font-display font-bold uppercase text-xl mb-4 tracking-wide text-foreground">Flawless Precision</h5>
-          <p className="text-muted-foreground font-mono text-sm leading-relaxed">Near-zero error rate. Mathematical certainty applied to logical structures.</p>
-        </div>
-        <div className="p-12 hover:bg-background transition-colors duration-500 group flex flex-col items-center text-center">
-          <h4 className="text-accent text-5xl md:text-7xl font-display font-bold mb-6 group-hover:scale-110 transition-transform duration-500">∞</h4>
-          <h5 className="font-display font-bold uppercase text-xl mb-4 tracking-wide text-foreground">Infinite Power</h5>
-          <p className="text-muted-foreground font-mono text-sm leading-relaxed">Handles the largest codebases. The complexity ceiling has been shattered.</p>
-        </div>
-      </div>
-    </div>
-  </div>
-);
-
-const Hero = () => (
-  <div className="relative min-h-[100dvh] flex items-center justify-center overflow-hidden bg-background">
-    <div className="absolute inset-0 z-0 opacity-40">
-      <img src="/images/hero-bg.png" alt="Supercomputer core" className="w-full h-full object-cover" />
-      <div className="absolute inset-0 bg-gradient-to-b from-background via-background/80 to-background" />
-    </div>
-    <div className="absolute inset-0 grid-bg opacity-[0.08]" />
-    <div className="absolute inset-0 scanlines" />
-
-    <div className="container mx-auto px-4 relative z-10 pt-20">
-      <motion.div
-        initial={{ opacity: 0, y: 40 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 1.2, ease: [0.16, 1, 0.3, 1] }}
-        className="max-w-5xl"
-      >
-        {/* Logo */}
-        <motion.div
-          initial={{ opacity: 0, scale: 0.8 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: 0.8, delay: 0.2 }}
-          className="mb-8 flex items-center gap-6"
-        >
-          <img
-            src="/images/logo.png"
-            alt="Y M S AI Logo"
-            data-testid="img-logo"
-            className="w-16 h-16 md:w-20 md:h-20 object-contain drop-shadow-[0_0_20px_rgba(0,255,255,0.6)]"
-          />
-          <div>
-            <div className="flex items-center gap-3 mb-1">
-              <div className="w-2 h-2 bg-primary animate-pulse shadow-[0_0_10px_rgba(0,255,255,1)]" />
-              <span className="font-mono text-primary uppercase tracking-[0.4em] text-xs font-bold bg-primary/10 px-3 py-1 border border-primary/20">Intelligence Online</span>
-            </div>
-            <span className="font-display font-bold text-white text-lg tracking-[0.3em] uppercase">Y M S AI</span>
-          </div>
-        </motion.div>
-
-        <h1 className="text-6xl md:text-8xl lg:text-[10rem] font-display font-bold uppercase leading-[0.85] tracking-tighter mb-10 text-white">
-          Code The <br/>
-          <span className="text-transparent bg-clip-text bg-gradient-to-r from-primary via-white to-secondary filter drop-shadow-[0_0_30px_rgba(0,255,255,0.3)]">Impossible</span>
-        </h1>
-
-        <p className="text-xl md:text-2xl font-mono text-muted-foreground mb-12 max-w-3xl leading-relaxed border-l-2 border-primary/50 pl-6">
-          Y M S AI is not a tool — it's a force. Built for developers and companies who refuse to accept limits.
-        </p>
-
-        <div className="flex flex-col sm:flex-row gap-6 font-mono uppercase tracking-[0.2em] text-sm">
-          <Link href="/chat" data-testid="button-initialize" className="bg-primary text-primary-foreground px-10 py-5 font-bold hover:bg-white transition-all duration-300 flex items-center justify-center gap-3 group relative overflow-hidden shadow-[0_0_30px_rgba(0,255,255,0.2)] hover:shadow-[0_0_50px_rgba(0,255,255,0.6)]">
-            <MessageSquare className="w-5 h-5 relative z-10" />
-            <span className="relative z-10">Start Conversation</span>
-            <ArrowRight className="w-5 h-5 relative z-10 group-hover:translate-x-2 transition-transform" />
-          </Link>
-          <button data-testid="button-docs" className="border border-border bg-card/40 backdrop-blur-md px-10 py-5 text-foreground hover:border-primary hover:text-primary transition-all duration-300 flex items-center justify-center gap-3">
-            <Terminal className="w-5 h-5 opacity-70" />
-            Access Logs
-          </button>
-        </div>
-      </motion.div>
-    </div>
-
-    <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      transition={{ delay: 2, duration: 1 }}
-      className="absolute bottom-10 left-10 font-mono text-[10px] text-muted-foreground uppercase tracking-[0.3em] hidden md:flex flex-col gap-1"
-    >
-      <span>[ SYS.VER 9.4.2 // YMS-AI ]</span>
-      <span className="text-primary/50">SYSTEMS NOMINAL</span>
-    </motion.div>
-
-    <motion.div
-      animate={{ y: [0, 10, 0] }}
-      transition={{ repeat: Infinity, duration: 2, ease: "easeInOut" }}
-      className="absolute bottom-10 right-10 text-muted-foreground hidden md:block"
-    >
-      <div className="w-[1px] h-16 bg-gradient-to-b from-primary to-transparent" />
-    </motion.div>
-  </div>
-);
-
-const CTA = () => (
-  <div className="bg-card py-40 relative overflow-hidden border-t border-border flex items-center justify-center min-h-[80vh]">
-    <div className="absolute inset-0 grid-bg opacity-[0.05]" />
-    <div className="absolute inset-0 bg-gradient-to-t from-background to-transparent" />
-    <div className="container mx-auto px-4 text-center relative z-10">
-      <motion.div
-        initial={{ opacity: 0, scale: 0.9 }}
-        whileInView={{ opacity: 1, scale: 1 }}
-        viewport={{ once: true }}
-        className="max-w-4xl mx-auto"
-      >
-        <Globe className="w-20 h-20 mx-auto text-primary mb-10 opacity-30 animate-pulse" />
-        <h2 className="text-5xl md:text-7xl font-display font-bold uppercase mb-8 leading-tight">Ready to <br/>Deploy?</h2>
-        <p className="font-mono text-xl text-muted-foreground mb-16 max-w-2xl mx-auto">
-          Stop maintaining. Start inventing. The force multiplier for elite engineering teams is here.
-        </p>
-        <button data-testid="button-access" className="bg-foreground text-background px-16 py-8 font-mono uppercase tracking-[0.3em] font-bold hover:bg-primary hover:text-primary-foreground transition-all duration-500 text-lg group relative overflow-hidden shadow-[0_0_30px_rgba(255,255,255,0.1)] hover:shadow-[0_0_60px_rgba(0,255,255,0.4)]">
-          <span className="relative z-10">Gain Access Now</span>
-          <div className="absolute inset-0 bg-primary translate-y-full group-hover:translate-y-0 transition-transform duration-500 ease-out" />
-        </button>
-      </motion.div>
-    </div>
-  </div>
-);
+  {
+    id: "cloud-workspaces",
+    num: "03",
+    category: "cloud",
+    icon: FolderGit2,
+    accentClass: "text-emerald-400",
+    titleEn: "Isolated Cloud Project Workspaces",
+    titleAr: "مساحات عمل معزولة للمشاريع السحابية",
+    descEn:
+      "Launch from curated templates, upload project bundles, or connect public web endpoints inside isolated storage with strict secret-file filtering.",
+    descAr:
+      "أنشئ مشاريعك من القوالب الجاهزة أو ارفع ملفاتك أو اربط روابط الويب داخل بيئة معزولة تحجب الملفات الحساسة تلقائياً.",
+    highlightsEn: ["Templates, file upload & URL import", "Isolated per-project storage quotas"],
+    highlightsAr: ["قوالب جاهزة ورفع ملفات وروابط", "عزل التخزين وحماية الأسرار"],
+    href: "/cloud",
+    ctaEn: "Open Cloud",
+    ctaAr: "فتح السحابة",
+  },
+  {
+    id: "ai-orchestrator",
+    num: "04",
+    category: "cloud",
+    icon: Workflow,
+    accentClass: "text-blue-400",
+    titleEn: "AI Orchestrator & 5-Step Scheduler",
+    titleAr: "المنظم الذكي وخطة الجدولة الخماسية",
+    descEn:
+      "Automatically evaluate CPU, RAM, GPU, and task-splitting suitability before dispatching work—with full transparency into every scheduling step.",
+    descAr:
+      "تحليل تلقائي لمتطلبات المعالج والذاكرة وإمكانية توزيع المهام عبر خطة واضحة من 5 خطوات قبل بدء التشغيل.",
+    highlightsEn: ["Natural-language site orchestration", "5-step execution plan inspector"],
+    highlightsAr: ["توجيه المهام بأوامر طبيعية", "لوحة تفصيلية لخطة الجدولة"],
+    href: "/cloud",
+    ctaEn: "Inspect Scheduler",
+    ctaAr: "استعراض المجدول",
+  },
+  {
+    id: "zero-cost-pool",
+    num: "05",
+    category: "cloud",
+    icon: ShieldCheck,
+    accentClass: "text-emerald-400",
+    titleEn: "Zero-Cost Guard & Free Provider Pool",
+    titleAr: "حماية التكلفة الصفرية وتجميعة الخوادم",
+    descEn:
+      "Route workloads exclusively across verified free-tier, self-hosted, and local nodes with live latency probing and SSRF endpoint validation.",
+    descAr:
+      "توجيه المهام حصرياً إلى الخوادم المجانية والمحلية مع فحص سرعة الاستجابة ومنع التحويل لأي خدمة مدفوعة أو روابط داخلية.",
+    highlightsEn: ["Paid provider fallback blocked", "Real-time node health & latency check"],
+    highlightsAr: ["منع تام للمزودين المدفوعين", "فحص مباشر لحالة واستجابة الخوادم"],
+    href: "/cloud",
+    ctaEn: "View Providers",
+    ctaAr: "عرض الخوادم",
+  },
+  {
+    id: "snapshots-stream",
+    num: "06",
+    category: "cloud",
+    icon: History,
+    accentClass: "text-amber-300",
+    titleEn: "Snapshots, Failover & Live Stream",
+    titleAr: "النسخ الاحتياطية وتجاوز الفشل والمعاينة",
+    descEn:
+      "Preview running apps inside a sandboxed viewport, protect active background jobs from idle sleep, test failover, and restore snapshots anytime.",
+    descAr:
+      "عاين تشغيل المشاريع في نافذة معزولة، واحمِ المهام النشطة من الإيقاف التلقائي، مع حفظ واستعادة اللقطات الاحتياطية في لحظات.",
+    highlightsEn: ["One-click snapshot & restore", "Sandboxed runtime preview & logs"],
+    highlightsAr: ["حفظ واستعادة اللقطات بضغطة واحدة", "معاينة حية وسجل تشغيل مباشر"],
+    href: "/cloud",
+    ctaEn: "Manage Sessions",
+    ctaAr: "إدارة الجلسات",
+  },
+];
 
 export default function Home() {
-  return (
-    <main className="bg-background min-h-screen text-foreground selection:bg-primary selection:text-background overflow-x-hidden">
-      <Hero />
-      <Traits />
-      <LanguagesSection />
-      <Mission />
-      <InteractiveTerminal />
-      <TerminalShowcase />
-      <Capabilities />
-      <TechStack />
-      <CTA />
+  const { isArabic, t } = useLanguage();
+  const [featureFilter, setFeatureFilter] = useState<FeatureCategory>("all");
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-      <footer className="bg-background py-16 font-mono text-xs uppercase tracking-[0.2em] text-muted-foreground border-t border-border">
-        <div className="container mx-auto px-4 flex flex-col md:flex-row justify-between items-center gap-8">
-          <div className="flex items-center gap-4">
-            <img src="/images/logo.png" alt="YMS AI" className="w-8 h-8 object-contain opacity-70" />
-            <span className="font-display font-bold text-foreground text-base tracking-widest">Y M S AI</span>
-          </div>
-          <div>© {new Date().getFullYear()} Y M S AI. Constructing reality.</div>
-          <div className="flex gap-8">
-            <a href="#" className="hover:text-primary transition-colors">Terminals</a>
-            <a href="#" className="hover:text-primary transition-colors">Neural Net</a>
-            <a href="#" className="hover:text-primary transition-colors">Security</a>
+  const heroRef = useRef<HTMLElement>(null);
+  const showcaseRef = useRef<HTMLElement>(null);
+
+  const { scrollYProgress } = useScroll();
+  const smoothProgress = useSpring(scrollYProgress, {
+    stiffness: 180,
+    damping: 26,
+    restDelta: 0.001,
+  });
+
+  const { scrollYProgress: heroScroll } = useScroll({
+    target: heroRef,
+    offset: ["start start", "end start"],
+  });
+  const heroBgY = useTransform(heroScroll, [0, 1], ["0%", "20%"]);
+  const heroBgOpacity = useTransform(heroScroll, [0, 0.9], [0.3, 0.06]);
+  const heroCardY = useTransform(heroScroll, [0, 1], [0, -40]);
+
+  const { scrollYProgress: showcaseScroll } = useScroll({
+    target: showcaseRef,
+    offset: ["start end", "end start"],
+  });
+  const leftShowcaseY = useTransform(showcaseScroll, [0, 1], [44, -28]);
+  const rightShowcaseY = useTransform(showcaseScroll, [0, 1], [72, -44]);
+
+  const visibleFeatures =
+    featureFilter === "all"
+      ? PLATFORM_FEATURES
+      : PLATFORM_FEATURES.filter((f) => f.category === featureFilter);
+
+  const navLinks = [
+    { href: "#features", label: t("Features", "المميزات"), isRoute: false },
+    { href: "#showcase", label: t("Workflow", "آلية العمل"), isRoute: false },
+    { href: "#architecture", label: t("Security", "الأمان والبنية"), isRoute: false },
+    { href: "/cloud", label: t("Cloud Workspace", "مساحة السحابة"), isRoute: true },
+  ];
+
+  return (
+    <div
+      dir="ltr"
+      className="min-h-screen yms-aurora-bg text-[#F8FAFC] flex flex-col relative selection:bg-[#2563EB]/40 selection:text-white overflow-x-clip"
+    >
+      {/* Top Scroll Progress Indicator */}
+      <motion.div
+        aria-hidden="true"
+        style={{ scaleX: smoothProgress }}
+        className="fixed top-0 left-0 right-0 h-[2.5px] origin-left bg-gradient-to-r from-[#2563EB] via-[#38BDF8] to-[#34D399] z-50"
+      />
+
+      {/* Semantic Sticky Site Header */}
+      <header className="sticky top-0 z-40 border-b border-white/[0.08] bg-[#070B14]/85 backdrop-blur-md">
+        <div className="max-w-7xl mx-auto h-16 px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
+          {/* Brand */}
+          <Link
+            href="/"
+            className="flex items-center gap-2.5 shrink-0 hover:opacity-90 transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B82F6] rounded-lg"
+          >
+            <img
+              src="/images/logo.png"
+              alt="YMS AI"
+              data-testid="img-logo"
+              className="w-7 h-7 object-contain"
+            />
+            <span className="font-semibold text-base tracking-tight text-white whitespace-nowrap">
+              YMS AI
+            </span>
+          </Link>
+
+          {/* Desktop Navigation */}
+          <nav
+            aria-label={t("Primary navigation", "التنقل الرئيسي")}
+            className="hidden md:flex items-center gap-7 lg:gap-8 text-sm text-[#94A3B8]"
+          >
+            {navLinks.map((item) =>
+              item.isRoute ? (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className="hover:text-white transition-colors whitespace-nowrap shrink-0 py-1"
+                >
+                  {item.label}
+                </Link>
+              ) : (
+                <a
+                  key={item.href}
+                  href={item.href}
+                  className="hover:text-white transition-colors whitespace-nowrap shrink-0 py-1"
+                >
+                  {item.label}
+                </a>
+              ),
+            )}
+          </nav>
+
+          {/* Right Controls */}
+          <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
+            <LanguageToggle />
+            <Link
+              href="/chat"
+              className="hidden sm:inline-flex items-center gap-2 bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-sm font-medium px-4 py-2 rounded-lg transition-colors whitespace-nowrap shrink-0"
+            >
+              <MessageSquare className="w-4 h-4" />
+              <span>{t("Open Chat", "ابدأ المحادثة")}</span>
+            </Link>
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen((prev) => !prev)}
+              aria-expanded={mobileMenuOpen}
+              aria-label={t("Toggle navigation menu", "فتح قائمة التنقل")}
+              className="md:hidden h-9 w-9 inline-flex items-center justify-center rounded-lg border border-white/10 bg-[#0F172A]/80 text-[#E2E8F0] hover:text-white transition-colors"
+            >
+              {mobileMenuOpen ? (
+                <X className="w-4 h-4" />
+              ) : (
+                <Menu className="w-4 h-4" />
+              )}
+            </button>
           </div>
         </div>
+
+        {/* Responsive Mobile Navigation Drawer */}
+        <AnimatePresence>
+          {mobileMenuOpen && (
+            <motion.nav
+              initial={{ height: 0, opacity: 0 }}
+              animate={{ height: "auto", opacity: 1 }}
+              exit={{ height: 0, opacity: 0 }}
+              transition={{ duration: 0.2 }}
+              aria-label={t("Mobile navigation", "تنقل الجوال")}
+              className="md:hidden overflow-hidden border-t border-white/[0.08] bg-[#090F1E]"
+            >
+              <div className="px-4 py-4 flex flex-col gap-2 text-sm text-[#CBD5E1]">
+                {navLinks.map((item) =>
+                  item.isRoute ? (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      onClick={() => setMobileMenuOpen(false)}
+                      className="px-3 py-2.5 rounded-lg hover:bg-white/[0.05] hover:text-white transition-colors"
+                    >
+                      {item.label}
+                    </Link>
+                  ) : (
+                    <a
+                      key={item.href}
+                      href={item.href}
+                      onClick={() => setMobileMenuOpen(false)}
+                      className="px-3 py-2.5 rounded-lg hover:bg-white/[0.05] hover:text-white transition-colors"
+                    >
+                      {item.label}
+                    </a>
+                  ),
+                )}
+                <Link
+                  href="/chat"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="mt-1 inline-flex items-center justify-center gap-2 bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-medium px-4 py-2.5 rounded-lg transition-colors"
+                >
+                  <MessageSquare className="w-4 h-4" />
+                  <span>{t("Open Chat", "ابدأ المحادثة")}</span>
+                </Link>
+              </div>
+            </motion.nav>
+          )}
+        </AnimatePresence>
+      </header>
+
+      {/* Main Content */}
+      <main className="flex-1">
+        {/* Hero Section */}
+        <section
+          ref={heroRef}
+          aria-labelledby="hero-heading"
+          className="relative border-b border-white/[0.08] overflow-hidden"
+        >
+          <motion.div
+            aria-hidden="true"
+            style={{ y: heroBgY, opacity: heroBgOpacity }}
+            className="absolute inset-0 pointer-events-none"
+          >
+            <img
+              src="/images/hero-bg.png"
+              alt=""
+              className="w-full h-full object-cover scale-105"
+            />
+            <div className="absolute inset-0 bg-gradient-to-b from-[#070B14]/55 via-[#070B14]/75 to-[#070B14]" />
+          </motion.div>
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 yms-subtle-grid pointer-events-none"
+          />
+
+          <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-14 pb-16 sm:pt-20 sm:pb-20 lg:pt-24 lg:pb-24 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+            <motion.div
+              initial={{ opacity: 0, y: 24 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.65, ease: [0.16, 1, 0.3, 1] }}
+              className="lg:col-span-6 space-y-6 text-left"
+            >
+              <div className="inline-flex items-center gap-2 text-xs font-medium text-[#38BDF8] bg-sky-500/10 border border-sky-400/20 rounded-lg px-3 py-1.5">
+                <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                <span>
+                  {t(
+                    "Unified AI Engineering & Cloud Platform",
+                    "منصة الذكاء الاصطناعي والهندسة السحابية المتكاملة",
+                  )}
+                </span>
+              </div>
+
+              <h1
+                id="hero-heading"
+                className="text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight text-white leading-[1.16]"
+              >
+                {t(
+                  "Intelligent software engineering, built for clarity and control.",
+                  "هندسة برمجية ذكية، مصممة للوضوح والدقة والتحكم الكامل.",
+                )}
+              </h1>
+
+              <p className="text-base sm:text-lg text-[#CBD5E1] leading-relaxed max-w-xl">
+                {t(
+                  "Collaborate with streaming AI models, inspect files, orchestrate cloud projects, and preserve instant snapshots—inside one disciplined, distraction-free workspace.",
+                  "تواصل مع نماذج الذكاء الاصطناعي، وحلّل ملفاتك، وأدر مشاريعك السحابية واحفظ نسخك الاحتياطية في بيئة عمل هادئة ومترابطة.",
+                )}
+              </p>
+
+              <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-3 pt-1">
+                <Link
+                  href="/chat"
+                  data-testid="button-initialize"
+                  className="inline-flex items-center justify-center gap-2.5 bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-medium text-sm px-5 py-3 rounded-lg transition-all hover:-translate-y-0.5 whitespace-nowrap"
+                >
+                  <MessageSquare className="w-4 h-4" />
+                  <span>{t("Start Engineering Chat", "ابدأ المحادثة الذكية")}</span>
+                  <ArrowRight className="w-4 h-4" />
+                </Link>
+
+                <Link
+                  href="/cloud"
+                  data-testid="link-cloud-workspace"
+                  className="inline-flex items-center justify-center gap-2.5 border border-white/15 bg-[#0F172A]/85 backdrop-blur-md hover:bg-[#16223B] hover:border-sky-400/35 text-[#F8FAFC] font-medium text-sm px-5 py-3 rounded-lg transition-all hover:-translate-y-0.5 whitespace-nowrap"
+                >
+                  <Cloud className="w-4 h-4 text-[#38BDF8]" />
+                  <span>{t("Explore Cloud Console", "استكشف لوحة السحابة")}</span>
+                </Link>
+              </div>
+
+              <div className="pt-4 border-t border-white/[0.08] flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-[#94A3B8]">
+                <span>{t("Zero-Cost Enforced", "التزام التكلفة الصفرية")}</span>
+                <span aria-hidden="true" className="text-white/25">·</span>
+                <span>{t("Isolated Cloud Previews", "معاينة سحابية معزولة")}</span>
+                <span aria-hidden="true" className="text-white/25">·</span>
+                <span>{t("EN / AR Ready", "ترجمة فورية للعربية والإنجليزية")}</span>
+              </div>
+            </motion.div>
+
+            {/* Right Column: Clean Platform Overview Card */}
+            <motion.aside
+              aria-label={t("Platform architecture summary", "ملخص بيئة المنصة")}
+              initial={{ opacity: 0, y: 32, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              transition={{ duration: 0.75, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
+              style={{ y: heroCardY }}
+              className="lg:col-span-6"
+            >
+              <div className="glass-panel rounded-2xl overflow-hidden">
+                <div className="px-4 sm:px-5 py-3.5 border-b border-white/[0.08] bg-[#0B1222]/85 flex items-center justify-between text-xs text-[#94A3B8]">
+                  <div className="flex items-center gap-2 font-medium text-white">
+                    <Layers className="w-4 h-4 text-[#38BDF8]" />
+                    <span>{t("Unified Workspace Architecture", "هيكل مساحة العمل الموحّدة")}</span>
+                  </div>
+                  <span className="font-mono text-emerald-400">
+                    {t("Active & Verified", "جاهز ومفحوص")}
+                  </span>
+                </div>
+
+                <div className="p-5 sm:p-6 space-y-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-left">
+                    <div className="rounded-xl border border-white/[0.08] bg-[#080E1B]/90 p-3.5">
+                      <p className="text-[11px] text-[#94A3B8]">
+                        {t("Cost Governance", "سياسة التكلفة")}
+                      </p>
+                      <p className="text-sm font-semibold text-white mt-1">
+                        {t("Zero-Cost Only", "مجاني بالكامل")}
+                      </p>
+                    </div>
+                    <div className="rounded-xl border border-white/[0.08] bg-[#080E1B]/90 p-3.5">
+                      <p className="text-[11px] text-[#94A3B8]">
+                        {t("Execution Model", "بيئة التشغيل")}
+                      </p>
+                      <p className="text-sm font-semibold text-emerald-400 mt-1">
+                        {t("Sandboxed", "معزول وآمن")}
+                      </p>
+                    </div>
+                    <div className="rounded-xl border border-white/[0.08] bg-[#080E1B]/90 p-3.5">
+                      <p className="text-[11px] text-[#94A3B8]">
+                        {t("Provider Routing", "توجيه الخوادم")}
+                      </p>
+                      <p className="text-sm font-semibold text-sky-400 mt-1">
+                        {t("Multi-Node Pool", "عقد متعددة")}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="rounded-xl border border-white/[0.08] bg-[#080E1B]/90 p-4 space-y-3 text-left">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-medium text-white">
+                        {t("Connected Modules", "الوحدات المتصلة داخل المنصة")}
+                      </span>
+                      <span className="font-mono text-[11px] text-[#64748B]">
+                        {t("Live Sync", "مزامنة مباشرة")}
+                      </span>
+                    </div>
+                    <ul className="space-y-2.5 text-xs text-[#CBD5E1]">
+                      <li className="flex items-center justify-between gap-2 border-b border-white/[0.06] pb-2">
+                        <span className="flex items-center gap-2">
+                          <MessageSquare className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+                          <span>{t("AI Chat & File Intelligence", "المحادثة الذكية وتحليل الملفات")}</span>
+                        </span>
+                        <span className="font-mono text-[11px] text-emerald-400">/chat</span>
+                      </li>
+                      <li className="flex items-center justify-between gap-2 border-b border-white/[0.06] pb-2">
+                        <span className="flex items-center gap-2">
+                          <Workflow className="w-3.5 h-3.5 text-blue-400 shrink-0" />
+                          <span>{t("Cloud Orchestrator & Scheduler", "المنظم السحابي وجدولة المهام")}</span>
+                        </span>
+                        <span className="font-mono text-[11px] text-emerald-400">/cloud</span>
+                      </li>
+                      <li className="flex items-center justify-between gap-2">
+                        <span className="flex items-center gap-2">
+                          <MonitorPlay className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
+                          <span>{t("Isolated Previews & Snapshots", "المعاينة المعزولة والنسخ الاحتياطية")}</span>
+                        </span>
+                        <span className="font-mono text-[11px] text-[#94A3B8]">
+                          {t("Ready", "جاهز")}
+                        </span>
+                      </li>
+                    </ul>
+                  </div>
+                </div>
+              </div>
+            </motion.aside>
+          </div>
+
+          {/* Gentle Scroll Prompt */}
+          <div className="relative z-10 pb-6 flex justify-center">
+            <motion.a
+              href="#features"
+              animate={{ y: [0, 5, 0] }}
+              transition={{ duration: 2.4, repeat: Infinity, ease: "easeInOut" }}
+              className="inline-flex items-center gap-1.5 text-xs text-[#94A3B8] hover:text-white transition-colors"
+            >
+              <span>{t("Explore Platform Features", "استكشف مميزات المنصة")}</span>
+              <ChevronDown className="w-4 h-4 text-sky-400" />
+            </motion.a>
+          </div>
+        </section>
+
+        {/* Dedicated Platform Features Showcase (Replaces Code Templates Section) */}
+        <section
+          id="features"
+          aria-labelledby="features-heading"
+          className="border-b border-white/[0.08] py-16 sm:py-20 lg:py-24"
+        >
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10 sm:space-y-12">
+            {/* Section Header + Clean Category Filter */}
+            <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+              <motion.div
+                initial={{ opacity: 0, y: 22 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, amount: 0.25 }}
+                transition={{ duration: 0.55 }}
+                className="max-w-2xl space-y-2.5 text-left"
+              >
+                <p className="text-xs font-mono uppercase tracking-[0.14em] text-[#38BDF8]">
+                  {t("Platform Capabilities", "مميزات المنصة المتكاملة")}
+                </p>
+                <h2
+                  id="features-heading"
+                  className="text-2xl sm:text-3xl lg:text-4xl font-bold tracking-tight text-white"
+                >
+                  {t(
+                    "Everything you need to ideate, build, and run reliably.",
+                    "كل الأدوات التي تحتاجها للتفكير والتطوير والتشغيل في مكان واحد.",
+                  )}
+                </h2>
+                <p className="text-sm sm:text-base text-[#CBD5E1] leading-relaxed">
+                  {t(
+                    "Every capability is designed for practical daily engineering—combining clear AI workflows with safe cloud resource management.",
+                    "كل ميزة مصممة لتقدّم قيمة حقيقية ومباشرة: بدءاً من المحادثة الذكية وحتى جدولة المشاريع وحفظ النسخ الاحتياطية بأمان.",
+                  )}
+                </p>
+              </motion.div>
+
+              {/* Clean Segmented Filter */}
+              <div
+                role="group"
+                aria-label={t("Filter platform features", "تصفية مميزات المنصة")}
+                className="inline-flex flex-wrap items-center gap-1.5 p-1 rounded-xl border border-white/10 bg-[#0A101E]/90 self-start lg:self-auto"
+              >
+                {(
+                  [
+                    { id: "all", label: t("All Features", "جميع المميزات") },
+                    { id: "ai", label: t("AI Studio", "أدوات الذكاء") },
+                    { id: "cloud", label: t("Cloud & Security", "السحابة والأمان") },
+                  ] as const
+                ).map((tab) => {
+                  const active = featureFilter === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setFeatureFilter(tab.id)}
+                      className={`px-3.5 py-2 rounded-lg text-xs font-medium transition-colors whitespace-nowrap ${
+                        active
+                          ? "bg-[#2563EB] text-white"
+                          : "text-[#94A3B8] hover:text-white hover:bg-white/[0.04]"
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Clean Responsive Feature Cards Grid */}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              <AnimatePresence mode="popLayout">
+                {visibleFeatures.map((feature, idx) => {
+                  const Icon = feature.icon;
+                  const highlights = isArabic
+                    ? feature.highlightsAr
+                    : feature.highlightsEn;
+
+                  return (
+                    <motion.article
+                      layout
+                      key={feature.id}
+                      initial={{ opacity: 0, y: 24 }}
+                      whileInView={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, scale: 0.97 }}
+                      viewport={{ once: true, amount: 0.15 }}
+                      transition={{
+                        duration: 0.45,
+                        delay: Math.min(idx * 0.06, 0.25),
+                        ease: [0.16, 1, 0.3, 1],
+                      }}
+                      className="glass-panel rounded-2xl p-6 sm:p-7 flex flex-col justify-between gap-6 hover:border-sky-400/35 hover:-translate-y-1 transition-all duration-200 text-left"
+                    >
+                      <div className="space-y-4">
+                        <div className="flex items-center justify-between">
+                          <div className="w-11 h-11 rounded-xl border border-white/10 bg-[#080E1B] flex items-center justify-center">
+                            <Icon className={`w-5 h-5 ${feature.accentClass}`} />
+                          </div>
+                          <span className="font-mono text-xs text-[#64748B] tabular-nums">
+                            {feature.num}
+                          </span>
+                        </div>
+
+                        <div className="space-y-2">
+                          <h3 className="text-lg font-semibold text-white leading-snug">
+                            {isArabic ? feature.titleAr : feature.titleEn}
+                          </h3>
+                          <p className="text-sm text-[#CBD5E1] leading-relaxed">
+                            {isArabic ? feature.descAr : feature.descEn}
+                          </p>
+                        </div>
+
+                        <ul className="space-y-2 pt-1 border-t border-white/[0.06]">
+                          {highlights.map((item) => (
+                            <li
+                              key={item}
+                              className="flex items-center gap-2 text-xs text-[#94A3B8]"
+                            >
+                              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                              <span>{item}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+
+                      <div className="pt-1">
+                        <Link
+                          href={feature.href}
+                          className="inline-flex items-center gap-1.5 text-xs font-medium text-[#38BDF8] hover:text-white transition-colors group"
+                        >
+                          <span>{isArabic ? feature.ctaAr : feature.ctaEn}</span>
+                          <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+                        </Link>
+                      </div>
+                    </motion.article>
+                  );
+                })}
+              </AnimatePresence>
+            </div>
+          </div>
+        </section>
+
+        {/* Visual Architecture & Workflow Showcase */}
+        <section
+          id="showcase"
+          ref={showcaseRef}
+          aria-labelledby="showcase-heading"
+          className="border-b border-white/[0.08] py-16 sm:py-20 lg:py-24 relative overflow-hidden bg-[#080D18]/70"
+        >
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10 sm:space-y-12">
+            <motion.div
+              initial={{ opacity: 0, y: 24 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 0.25 }}
+              transition={{ duration: 0.55 }}
+              className="max-w-2xl space-y-2.5 text-left"
+            >
+              <p className="text-xs font-mono uppercase tracking-[0.14em] text-[#38BDF8]">
+                {t("Workflow Precision", "انسيابية العمل والهندسة")}
+              </p>
+              <h2
+                id="showcase-heading"
+                className="text-2xl sm:text-3xl lg:text-4xl font-bold tracking-tight text-white"
+              >
+                {t(
+                  "From system blueprint to verified runtime execution.",
+                  "من التخطيط المعماري الدقيق إلى التشغيل السحابي الموثوق.",
+                )}
+              </h2>
+              <p className="text-sm sm:text-base text-[#CBD5E1] leading-relaxed">
+                {t(
+                  "Every stage connects intelligent planning, clean code generation, and safe cloud deployment without switching tools.",
+                  "كل مرحلة متصلة بسلاسة بين التخطيط الذكي وكتابة الشيفرة النظيفة والنشر المعزول دون تشتيت.",
+                )}
+              </p>
+            </motion.div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-start">
+              <motion.article
+                style={{ y: leftShowcaseY }}
+                initial={{ opacity: 0, y: 36 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, amount: 0.2 }}
+                transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
+                className="glass-panel rounded-2xl overflow-hidden group text-left"
+              >
+                <div className="relative h-56 sm:h-68 overflow-hidden bg-[#080E1B]">
+                  <img
+                    src="/images/architecture.png"
+                    alt={t("System Architecture Blueprint", "التخطيط المعماري للنظام")}
+                    className="w-full h-full object-cover opacity-85 group-hover:scale-105 transition-transform duration-700"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#0B1222] via-[#0B1222]/30 to-transparent" />
+                </div>
+                <div className="p-6 sm:p-7 space-y-2">
+                  <div className="text-xs font-mono text-[#38BDF8]">
+                    {t("Stage 01 · Architecture & Planning", "المرحلة 01 · التصميم والتخطيط")}
+                  </div>
+                  <h3 className="text-xl font-semibold text-white">
+                    {t(
+                      "Intelligent System Mapping",
+                      "رسم وتخطيط البنية البرمجية بوضوح",
+                    )}
+                  </h3>
+                  <p className="text-sm text-[#94A3B8] leading-relaxed">
+                    {t(
+                      "Inspect resource budgets, task dependencies, and provider compatibility before launching a single cloud session.",
+                      "راجع الميزانية الموردية وتبعيات المهام وتوافق الخوادم قبل تشغيل أي جلسة سحابية.",
+                    )}
+                  </p>
+                </div>
+              </motion.article>
+
+              <motion.article
+                style={{ y: rightShowcaseY }}
+                initial={{ opacity: 0, y: 44 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, amount: 0.2 }}
+                transition={{
+                  duration: 0.6,
+                  delay: 0.08,
+                  ease: [0.16, 1, 0.3, 1],
+                }}
+                className="glass-panel rounded-2xl overflow-hidden group lg:mt-6 text-left"
+              >
+                <div className="relative h-56 sm:h-68 overflow-hidden bg-[#080E1B]">
+                  <img
+                    src="/images/refactor.png"
+                    alt={t("Clean Code Refactoring", "تحسين وإعادة هيكلة الشيفرة")}
+                    className="w-full h-full object-cover opacity-85 group-hover:scale-105 transition-transform duration-700"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#0B1222] via-[#0B1222]/30 to-transparent" />
+                </div>
+                <div className="p-6 sm:p-7 space-y-2">
+                  <div className="text-xs font-mono text-emerald-400">
+                    {t("Stage 02 · Execution & Recovery", "المرحلة 02 · التنفيذ والاستعادة")}
+                  </div>
+                  <h3 className="text-xl font-semibold text-white">
+                    {t(
+                      "Refined Output & Snapshot Safety",
+                      "جودة التنفيذ وحماية النسخ الاحتياطية",
+                    )}
+                  </h3>
+                  <p className="text-sm text-[#94A3B8] leading-relaxed">
+                    {t(
+                      "Iterate rapidly in AI Chat, store versions safely in Cloud Storage, and restore snapshots cleanly whenever needed.",
+                      "طوّر أكوادك بسرعة في المحادثة، واحفظ نسخ مشاريعك بأمان واسترجعها عند الحاجة بضغطة واحدة.",
+                    )}
+                  </p>
+                </div>
+              </motion.article>
+            </div>
+          </div>
+        </section>
+
+        {/* Architecture & Trust Guarantees */}
+        <section
+          id="architecture"
+          aria-labelledby="architecture-heading"
+          className="border-b border-white/[0.08]"
+        >
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-20">
+            <h2 id="architecture-heading" className="sr-only">
+              {t("Architecture Guarantees", "ضمانات البنية والأمان")}
+            </h2>
+            <motion.div
+              initial={{ opacity: 0, y: 24 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 0.2 }}
+              transition={{ duration: 0.55 }}
+              className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 glass-panel rounded-2xl divide-y sm:divide-y-0 sm:divide-x divide-white/[0.08] text-left"
+            >
+              <article className="p-6 space-y-1.5">
+                <div className="flex items-center gap-2 text-xs font-mono text-[#38BDF8]">
+                  <Cpu className="w-3.5 h-3.5" />
+                  <span>{t("Cost Governance", "حماية التكلفة")}</span>
+                </div>
+                <h3 className="text-base font-semibold text-white">
+                  {t("Zero-Cost Enforced", "تكلفة صفرية افتراضياً")}
+                </h3>
+                <p className="text-xs text-[#94A3B8] leading-relaxed">
+                  {t(
+                    "Paid model fallback stays strictly blocked unless explicitly configured.",
+                    "يظل التحويل لأي خدمة مدفوعة محظوراً تلقائياً لحماية ميزانيتك.",
+                  )}
+                </p>
+              </article>
+
+              <article className="p-6 space-y-1.5">
+                <div className="flex items-center gap-2 text-xs font-mono text-emerald-400">
+                  <ShieldCheck className="w-3.5 h-3.5" />
+                  <span>{t("Security Model", "نظام الأمان")}</span>
+                </div>
+                <h3 className="text-base font-semibold text-white">
+                  {t("Isolated Boundaries", "حدود عزل موثوقة")}
+                </h3>
+                <p className="text-xs text-[#94A3B8] leading-relaxed">
+                  {t(
+                    "Host code execution disabled; outbound preview links SSRF-checked.",
+                    "عزل كامل للعمليات وفحص أمني تلقائي لجميع روابط المعاينة.",
+                  )}
+                </p>
+              </article>
+
+              <article className="p-6 space-y-1.5">
+                <div className="flex items-center gap-2 text-xs font-mono text-indigo-400">
+                  <History className="w-3.5 h-3.5" />
+                  <span>{t("State Persistence", "حفظ مستمر")}</span>
+                </div>
+                <h3 className="text-base font-semibold text-white">
+                  {t("Instant Snapshots", "لقطات احتياطية فورية")}
+                </h3>
+                <p className="text-xs text-[#94A3B8] leading-relaxed">
+                  {t(
+                    "Conversations, project files, and snapshots persist across sessions.",
+                    "تُحفظ محادثاتك وملفاتك ولقطات مشاريعك لاسترجاعها بأي وقت.",
+                  )}
+                </p>
+              </article>
+
+              <article className="p-6 space-y-1.5">
+                <div className="flex items-center gap-2 text-xs font-mono text-amber-300">
+                  <Languages className="w-3.5 h-3.5" />
+                  <span>{t("Bilingual Interface", "ثنائية اللغة")}</span>
+                </div>
+                <h3 className="text-base font-semibold text-white">
+                  {t("Stable Text Switching", "ترجمة فورية ثابتة")}
+                </h3>
+                <p className="text-xs text-[#94A3B8] leading-relaxed">
+                  {t(
+                    "Switch smoothly between English and Arabic text while keeping layout steady.",
+                    "بدّل بسلاسة بين العربية والإنجليزية مع بقاء تخطيط الواجهة ثابتاً.",
+                  )}
+                </p>
+              </article>
+            </motion.div>
+          </div>
+        </section>
+
+        {/* Closing Call to Action */}
+        <section aria-labelledby="cta-heading" className="py-16 sm:py-20 lg:py-24">
+          <motion.div
+            initial={{ opacity: 0, y: 24 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.3 }}
+            transition={{ duration: 0.55 }}
+            className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center space-y-6"
+          >
+            <h2
+              id="cta-heading"
+              className="text-2xl sm:text-3xl lg:text-4xl font-bold tracking-tight text-white"
+            >
+              {t(
+                "Ready to experience a calmer engineering workspace?",
+                "جاهز للبدء في مساحة عمل هندسية هادئة ومنظمة؟",
+              )}
+            </h2>
+            <p className="text-sm sm:text-base text-[#CBD5E1] max-w-2xl mx-auto">
+              {t(
+                "Open the AI Chat to start building, or launch the Cloud Workspace to configure providers, manage files, and monitor live sessions.",
+                "افتح المحادثة الذكية لبدء العمل فوراً، أو انتقل إلى لوحة السحابة لإدارة مشاريعك ومزودي الخدمة.",
+              )}
+            </p>
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3 pt-1">
+              <Link
+                href="/chat"
+                data-testid="button-access"
+                className="inline-flex items-center justify-center gap-2 bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-sm font-medium px-6 py-3 rounded-lg transition-all hover:-translate-y-0.5"
+              >
+                <MessageSquare className="w-4 h-4" />
+                <span>{t("Open Chat Workspace", "فتح مساحة المحادثة")}</span>
+              </Link>
+              <Link
+                href="/cloud"
+                className="inline-flex items-center justify-center gap-2 border border-white/15 bg-[#0F172A]/85 hover:bg-[#16223B] text-[#F8FAFC] text-sm font-medium px-6 py-3 rounded-lg transition-all hover:-translate-y-0.5"
+              >
+                <Cloud className="w-4 h-4 text-[#38BDF8]" />
+                <span>{t("Open Cloud Console", "فتح لوحة السحابة")}</span>
+              </Link>
+            </div>
+          </motion.div>
+        </section>
+      </main>
+
+      {/* Semantic Footer */}
+      <footer className="border-t border-white/[0.08] py-8 bg-[#060913]/90">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#94A3B8]">
+          <div className="flex items-center gap-2.5">
+            <img
+              src="/images/logo.png"
+              alt="YMS AI"
+              className="w-5 h-5 object-contain opacity-90"
+            />
+            <span className="font-semibold text-white">YMS AI</span>
+            <span aria-hidden="true">·</span>
+            <span>© {new Date().getFullYear()}</span>
+          </div>
+
+          <nav
+            aria-label={t("Footer navigation", "روابط التذييل")}
+            className="flex flex-wrap items-center justify-center gap-5 sm:gap-6"
+          >
+            <Link href="/chat" className="hover:text-white transition-colors">
+              {t("Chat", "المحادثة")}
+            </Link>
+            <Link href="/cloud" className="hover:text-white transition-colors">
+              {t("Cloud", "السحابة")}
+            </Link>
+            <a href="#features" className="hover:text-white transition-colors">
+              {t("Features", "المميزات")}
+            </a>
+            <LanguageToggle />
+          </nav>
+        </div>
       </footer>
-    </main>
+    </div>
   );
 }
